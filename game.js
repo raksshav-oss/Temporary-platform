@@ -487,7 +487,9 @@
     ];
 
     const hazards = [
+      { x: 920, y: GROUND_Y - 30, w: 32, h: 30, minX: 805, maxX: 1120, vx: 88 },
       { x: 1090, y: 285 - 28, w: 30, h: 28, minX: 1084, maxX: 1166, vx: 82 },
+      { x: 1560, y: GROUND_Y - 30, w: 32, h: 30, minX: 1555, maxX: 1645, vx: 94 },
       { x: 1715, y: 275 - 28, w: 30, h: 28, minX: 1705, maxX: 1815, vx: 98 },
       { x: 2470, y: GROUND_Y - 30, w: 32, h: 30, minX: 2425, maxX: 2645, vx: 112 },
       { x: 3290, y: GROUND_Y - 30, w: 32, h: 30, minX: 3225, maxX: 3430, vx: 115 },
