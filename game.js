@@ -2163,8 +2163,14 @@
     const isL2 = currentLevel === 2;
     const isL3 = currentLevel === 3;
     const isL4 = currentLevel === 4;
+    const isL5 = currentLevel === 5;
     const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    if (isL4) {
+    if (isL5) {
+      sky.addColorStop(0, "#090514");
+      sky.addColorStop(0.42, "#1e1b4b");
+      sky.addColorStop(0.75, "#4c1d95");
+      sky.addColorStop(1, "#d97706");
+    } else if (isL4) {
       sky.addColorStop(0, "#180608");
       sky.addColorStop(0.45, "#450a0a");
       sky.addColorStop(0.78, "#9a3412");
