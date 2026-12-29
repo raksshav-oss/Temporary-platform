@@ -911,6 +911,11 @@
   function buildLevel5() {
     // Final Grand Gauntlet unlocked after completing Level 4
     const lvl = buildLevel4();
+    // Extra-narrow precision platforms for the ultimate challenge
+    lvl.platforms = lvl.platforms.map((p) => {
+      const nw = Math.max(62, Math.round(p.w * 0.88));
+      return { ...p, x: Math.round(p.x + (p.w - nw) / 2), w: nw };
+    });
     lvl.hazards = lvl.hazards.map((h) =>
       h.axis === "y"
         ? { ...h, vy: Math.round(h.vy * 1.15) }
@@ -920,6 +925,16 @@
       o.pattern === "blink"
         ? { ...o, cycle: Math.max(1.8, o.cycle * 0.85) }
         : { ...o, freq: o.freq * 1.15 }
+    );
+    lvl.dynamicObstacles.push(
+      {
+        x: 3790, y: GROUND_Y - 40, w: 38, h: 38,
+        pattern: "blink", cycle: 2.1, timer: 0.5, phase: "hidden",
+      },
+      {
+        x: 2845, y: 255, w: 28, h: 28,
+        pattern: "orbit", baseX: 2845, baseY: 255, radiusX: 48, radiusY: 36, freq: 2.8, phase: "active",
+      }
     );
     return lvl;
   }
