@@ -36,7 +36,7 @@
   // ---------------------------------------------------------------------------
   const VIEW_W = 960;
   const VIEW_H = 540;
-  const WORLD_W = 3600;
+  const WORLD_W = 4320;
   const GROUND_Y = 440;
   const FALL_LIMIT_Y = VIEW_H + 100;
 
@@ -54,7 +54,7 @@
 
   const FINISH_BONUS = 500;
   const COIN_SCORE = 100;
-  const PAR_TIME_SECONDS = 45;
+  const PAR_TIME_SECONDS = 60;
 
   // Temporary platform constants (Phase 2)
   const TEMP_PLAT_W = 104;
@@ -150,19 +150,22 @@
   // ---------------------------------------------------------------------------
   function buildLevel() {
     // Solid ground slabs separated by gaps
+    // Gaps 4 & 5 are intentionally > 227.6px (max flat jump) and REQUIRE temporary platforms!
     const grounds = [
       { x: 0, y: GROUND_Y, w: 660, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
-      // Gap 1: 660 -> 780 (120px wide)
+      // Gap 1: 660 -> 780 (120px wide - standard jump)
       { x: 780, y: GROUND_Y, w: 620, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
-      // Gap 2: 1400 -> 1540 (140px wide)
+      // Gap 2: 1400 -> 1540 (140px wide - standard jump)
       { x: 1540, y: GROUND_Y, w: 540, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
-      // Gap 3: 2080 -> 2230 (150px wide)
+      // Gap 3: 2080 -> 2230 (150px wide - standard jump)
       { x: 2230, y: GROUND_Y, w: 610, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
-      // Gap 4: 2840 -> 2970 (130px wide)
-      { x: 2970, y: GROUND_Y, w: 630, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 4: 2840 -> 3130 (290px wide - REQUIRES temporary platform!)
+      { x: 3130, y: GROUND_Y, w: 410, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 5: 3540 -> 3860 (320px wide - REQUIRES temporary platform(s)!)
+      { x: 3860, y: GROUND_Y, w: 460, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
     ];
 
-    // Elevated basic platforms (heights step comfortably <= 90px)
+    // Elevated basic platforms (multiple jumping paths & landing areas)
     const platforms = [
       { x: 250, y: 365, w: 130, h: 22, kind: "platform" },
       { x: 430, y: 310, w: 120, h: 22, kind: "platform" },
@@ -174,15 +177,21 @@
       { x: 2095, y: 360, w: 120, h: 22, kind: "platform" }, // stepping stone over Gap 3
       { x: 2360, y: 355, w: 150, h: 22, kind: "platform" },
       { x: 2560, y: 280, w: 170, h: 22, kind: "platform" },
-      { x: 3060, y: 365, w: 120, h: 22, kind: "platform" },
+      // Phase 4: High alternate path & landing areas around the temp-platform chasms
+      { x: 3200, y: 355, w: 120, h: 22, kind: "platform" },
+      { x: 3355, y: 290, w: 145, h: 22, kind: "platform" },
+      { x: 3915, y: 360, w: 110, h: 22, kind: "platform" },
     ];
 
-    // Solid obstacle blocks (jump over them or land on top)
+    // Solid static obstacles (crates & taller stepping blocks)
     const blocks = [
       { x: 560, y: GROUND_Y - 40, w: 42, h: 40, kind: "crate" },
       { x: 1770, y: GROUND_Y - 44, w: 44, h: 44, kind: "crate" },
       { x: 2520, y: GROUND_Y - 46, w: 46, h: 46, kind: "crate" },
-      { x: 3180, y: GROUND_Y - 38, w: 40, h: 38, kind: "crate" },
+      { x: 2765, y: GROUND_Y - 62, w: 44, h: 62, kind: "crate" }, // launch ledge before Gap 4
+      { x: 3285, y: GROUND_Y - 44, w: 44, h: 44, kind: "crate" },
+      { x: 3460, y: GROUND_Y - 72, w: 48, h: 72, kind: "crate" }, // tall wall before Gap 5
+      { x: 3960, y: GROUND_Y - 42, w: 42, h: 42, kind: "crate" },
     ];
 
     // Hazard spikes (touching triggers game over)
@@ -191,7 +200,8 @@
       { x: 1220, y: GROUND_Y - 26, w: 44, h: 26 },
       { x: 1930, y: GROUND_Y - 26, w: 66, h: 26 },
       { x: 2660, y: GROUND_Y - 26, w: 88, h: 26 },
-      { x: 3280, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 3360, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 4025, y: GROUND_Y - 26, w: 44, h: 26 },
     ];
 
     // Simple patrolling obstacle hazards on ground/platforms
@@ -229,8 +239,11 @@
       [2155, 316],
       [2400, 312], [2440, 312], [2480, 312],
       [2605, 236], [2645, 236], [2685, 236],
-      [2905, 360], // arc above Gap 4
-      [3100, 322], [3140, 322],
+      // Coins guiding players across the temp-platform chasms & high path
+      [2985, 345], [3045, 325],
+      [3240, 315], [3280, 315],
+      [3400, 248], [3445, 248],
+      [3650, 330], [3710, 310], [3770, 330],
       // Optional high sky bonus coins (reward temporary platform placement)
       [585, 205], [625, 205],
       [1315, 200], [1355, 200],
@@ -248,7 +261,7 @@
 
     // Finish flag at the end of the final platform
     const finishFlag = {
-      x: 3420,
+      x: 4140,
       baseY: GROUND_Y,
       poleH: 150,
       triggerW: 44,
