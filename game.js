@@ -463,18 +463,23 @@
 
   const LEVEL_2_TIME_LIMIT = 80;
   const LEVEL_3_TIME_LIMIT = 75;
+  const LEVEL_4_TIME_LIMIT = 70;
   const LEVEL_UNLOCK_KEY = "temp_platformer_level2_unlocked";
   const LEVEL_3_UNLOCK_KEY = "temp_platformer_level3_unlocked";
+  const LEVEL_4_UNLOCK_KEY = "temp_platformer_level4_unlocked";
 
   let currentLevel = 1;
   let level2Unlocked = false;
   let level3Unlocked = false;
+  let level4Unlocked = false;
   try {
     level2Unlocked = localStorage.getItem(LEVEL_UNLOCK_KEY) === "1";
     level3Unlocked = localStorage.getItem(LEVEL_3_UNLOCK_KEY) === "1";
+    level4Unlocked = localStorage.getItem(LEVEL_4_UNLOCK_KEY) === "1";
   } catch {
     level2Unlocked = false;
     level3Unlocked = false;
+    level4Unlocked = false;
   }
 
   function buildLevel2() {
@@ -849,8 +854,28 @@
     spawnFloatingText(player.x + player.w / 2, player.y - 24, "RESPAWNED!", "#38bdf8");
   }
 
+  function buildLevel4() {
+    // Master challenge course unlocked after completing Level 3
+    const lvl = buildLevel3();
+    lvl.hazards = lvl.hazards.map((h) =>
+      h.axis === "y"
+        ? { ...h, vy: Math.round(h.vy * 1.18) }
+        : { ...h, vx: Math.round(h.vx * 1.18) }
+    );
+    lvl.dynamicObstacles = lvl.dynamicObstacles.map((o) =>
+      o.pattern === "blink"
+        ? { ...o, cycle: Math.max(2.0, o.cycle * 0.85) }
+        : { ...o, freq: o.freq * 1.15 }
+    );
+    return lvl;
+  }
+
   function resetGame(targetLevel = currentLevel) {
-    if (targetLevel === 3 && level3Unlocked) {
+    if (targetLevel === 4 && level4Unlocked) {
+      currentLevel = 4;
+      level = buildLevel4();
+      timeRemaining = LEVEL_4_TIME_LIMIT;
+    } else if (targetLevel === 3 && level3Unlocked) {
       currentLevel = 3;
       level = buildLevel3();
       timeRemaining = LEVEL_3_TIME_LIMIT;
@@ -1061,6 +1086,8 @@
         resetGame(2);
       } else if (currentLevel === 2 && level3Unlocked) {
         resetGame(3);
+      } else if (currentLevel === 3 && level4Unlocked) {
+        resetGame(4);
       } else {
         resetGame(1);
       }
@@ -1168,6 +1195,15 @@
           nextLevelBtn.textContent = "Next Level →";
           nextLevelBtn.classList.remove("hidden");
         }
+      } else if (currentLevel === 3) {
+        overlayEyebrowEl.textContent = "Level 3 Cleared • Level 4 Unlocked!";
+        overlayTitleEl.textContent = "Level 3 Complete!";
+        overlayMessageEl.textContent = reasonText;
+        overlayRestartBtn.textContent = "Restart";
+        if (nextLevelBtn) {
+          nextLevelBtn.textContent = "Next Level →";
+          nextLevelBtn.classList.remove("hidden");
+        }
       } else {
         overlayEyebrowEl.textContent = "Victory";
         overlayTitleEl.textContent = "All Levels Clear!";
@@ -1225,6 +1261,11 @@
       level3Unlocked = true;
       try {
         localStorage.setItem(LEVEL_3_UNLOCK_KEY, "1");
+      } catch {}
+    } else if (currentLevel === 3) {
+      level4Unlocked = true;
+      try {
+        localStorage.setItem(LEVEL_4_UNLOCK_KEY, "1");
       } catch {}
     }
     sfxWin();
