@@ -381,6 +381,7 @@
   let bonusCollected = 0;
   let targetsCollected = 0;
   let targetReminderTimer = 0;
+  let activeCheckpoint = null;
   let timeRemaining = TIME_LIMIT_SECONDS;
   let awardedChallenges = new Set();
   let timerStarted = false;
@@ -634,9 +635,15 @@
       },
     ];
 
+    const checkpoints = [
+      { x: 1430, y: GROUND_Y, activated: false },
+      { x: 2260, y: GROUND_Y, activated: false },
+      { x: 3100, y: GROUND_Y, activated: false },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, movingPlatforms, blocks, spikes, hazards, dynamicObstacles, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, dynamicObstacles, coins, bonusItems, targets, checkpoints, finishFlag, clouds, hills, bushes,
     };
   }
 
@@ -807,10 +814,39 @@
       },
     ];
 
+    const checkpoints = [
+      { x: 1430, y: GROUND_Y, activated: false },
+      { x: 2260, y: GROUND_Y, activated: false },
+      { x: 3100, y: GROUND_Y, activated: false },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, movingPlatforms, blocks, spikes, hazards, dynamicObstacles, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, dynamicObstacles, coins, bonusItems, targets, checkpoints, finishFlag, clouds, hills, bushes,
     };
+  }
+
+  function respawnAtCheckpoint() {
+    if (!activeCheckpoint) {
+      resetGame(currentLevel);
+      return;
+    }
+    player = createPlayer();
+    player.x = activeCheckpoint.x;
+    player.y = activeCheckpoint.y - player.h;
+    cameraX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W * 0.36));
+    tempPlatforms = [];
+    tempCharges = MAX_TEMP_CHARGES;
+    if (timeRemaining <= 10) timeRemaining = 25;
+    gameState = "playing";
+    particles = [];
+    floatingTexts = [];
+    shakeTimer = 0;
+    input.jumpBuffer = 0;
+    overlayEl.classList.add("hidden");
+    renderPlatPips(true);
+    updateHud();
+    spawnFloatingText(player.x + player.w / 2, player.y - 24, "RESPAWNED!", "#38bdf8");
   }
 
   function resetGame(targetLevel = currentLevel) {
@@ -834,6 +870,7 @@
     bonusCollected = 0;
     targetsCollected = 0;
     targetReminderTimer = 0;
+    activeCheckpoint = null;
     awardedChallenges = new Set();
     timerStarted = false;
     gameState = "playing";
@@ -1011,7 +1048,13 @@
   });
 
   restartBtn.addEventListener("click", () => resetGame(currentLevel));
-  overlayRestartBtn.addEventListener("click", () => resetGame(currentLevel));
+  overlayRestartBtn.addEventListener("click", () => {
+    if (gameState === "lost" && activeCheckpoint) {
+      respawnAtCheckpoint();
+    } else {
+      resetGame(currentLevel);
+    }
+  });
   if (nextLevelBtn) {
     nextLevelBtn.addEventListener("click", () => {
       if (currentLevel === 1 && level2Unlocked) {
@@ -1908,6 +1951,20 @@
       }
     }
 
+    // Check Level 3 checkpoints
+    if (level.checkpoints) {
+      for (const cp of level.checkpoints) {
+        if (cp.activated) continue;
+        if (Math.abs(player.x + player.w / 2 - cp.x) < 28 && Math.abs(player.y + player.h - cp.y) < 60) {
+          cp.activated = true;
+          activeCheckpoint = { x: cp.x, y: cp.y };
+          sfxWin();
+          spawnParticles(cp.x, cp.y - 36, 18, ["#38bdf8", "#4ade80", "#ffffff"], 150, 0.5, 220);
+          spawnFloatingText(cp.x, cp.y - 78, "CHECKPOINT SAVED!", "#4ade80");
+        }
+      }
+    }
+
     // Check finish flag (requires all targets on Level 2)
     const flagHit = {
       x: level.finishFlag.x - 10,
@@ -2611,6 +2668,37 @@
     }
   }
 
+  function drawCheckpoints() {
+    if (!level.checkpoints) return;
+    for (const cp of level.checkpoints) {
+      if (cp.x < cameraX - 50 || cp.x > cameraX + VIEW_W + 50) continue;
+
+      ctx.save();
+      // Pole
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(cp.x - 3, cp.y - 58, 6, 58);
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cp.x - 3, cp.y - 58, 6, 58);
+
+      // Flag
+      ctx.fillStyle = cp.activated ? "#22c55e" : "#64748b";
+      ctx.beginPath();
+      ctx.moveTo(cp.x + 3, cp.y - 56);
+      ctx.lineTo(cp.x + 30, cp.y - 45);
+      ctx.lineTo(cp.x + 3, cp.y - 34);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top orb
+      ctx.fillStyle = cp.activated ? "#4ade80" : "#94a3b8";
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y - 60, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawFinishFlag() {
     const f = level.finishFlag;
     const baseTop = f.baseY - 16;
@@ -2819,6 +2907,7 @@
     drawCoins();
     drawBonusItems();
     drawTargets();
+    drawCheckpoints();
     drawFinishFlag();
     drawPlayer();
     drawParticlesAndTexts();
