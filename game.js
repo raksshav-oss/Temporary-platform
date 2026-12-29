@@ -718,9 +718,11 @@
     const hazards = [
       { x: 910, y: GROUND_Y - 30, w: 32, h: 30, minX: 910, maxX: 1090, vx: 110 },
       { x: 1055, y: 280 - 28, w: 30, h: 28, minX: 1050, maxX: 1125, vx: 98 },
+      { x: 1365, y: 310, w: 30, h: 30, axis: "y", minY: 225, maxY: 400, vy: 95 },
       { x: 1525, y: GROUND_Y - 30, w: 32, h: 30, minX: 1520, maxX: 1605, vx: 114 },
       { x: 1695, y: 270 - 28, w: 30, h: 28, minX: 1685, maxX: 1775, vx: 118 },
       { x: 2410, y: GROUND_Y - 30, w: 32, h: 30, minX: 2370, maxX: 2595, vx: 128 },
+      { x: 2995, y: 290, w: 30, h: 30, axis: "y", minY: 215, maxY: 390, vy: 108 },
       { x: 3260, y: GROUND_Y - 30, w: 32, h: 30, minX: 3200, maxX: 3400, vx: 132 },
     ];
 
@@ -1568,15 +1570,26 @@
       }
     }
 
-    // Update patrolling hazard blocks
+    // Update patrolling hazard blocks (horizontal & vertical)
     for (const h of level.hazards) {
-      h.x += h.vx * dt;
-      if (h.x <= h.minX) {
-        h.x = h.minX;
-        h.vx = Math.abs(h.vx);
-      } else if (h.x >= h.maxX) {
-        h.x = h.maxX;
-        h.vx = -Math.abs(h.vx);
+      if (h.axis === "y") {
+        h.y += h.vy * dt;
+        if (h.y <= h.minY) {
+          h.y = h.minY;
+          h.vy = Math.abs(h.vy);
+        } else if (h.y >= h.maxY) {
+          h.y = h.maxY;
+          h.vy = -Math.abs(h.vy);
+        }
+      } else {
+        h.x += h.vx * dt;
+        if (h.x <= h.minX) {
+          h.x = h.minX;
+          h.vx = Math.abs(h.vx);
+        } else if (h.x >= h.maxX) {
+          h.x = h.maxX;
+          h.vx = -Math.abs(h.vx);
+        }
       }
     }
 
