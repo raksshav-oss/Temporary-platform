@@ -879,6 +879,11 @@
       { x: 1975, y: 260, w: 68, h: 20, kind: "platform" },
       { x: 3685, y: 250, w: 68, h: 20, kind: "platform" }
     );
+    // Hidden bonus stars on the narrow sky pads
+    lvl.bonusItems.push(
+      { x: 2009, y: 215, r: 14, collected: false },
+      { x: 3719, y: 205, r: 14, collected: false }
+    );
     // Timed speed-zone challenges
     lvl.timedZones = [
       { id: "tz1", label: "SPEED ZONE 1", startX: 800, endX: 1410, limit: 12, bonus: 300, state: "idle", timeLeft: 12 },
@@ -2004,6 +2009,11 @@
           sfxBonus();
           spawnParticles(bi.x, bi.y, 16, ["#fde047", "#f59e0b", "#ffffff", "#38bdf8"], 170, 0.5, 240);
           spawnFloatingText(bi.x, bi.y - 18, "+250 BONUS!", "#fde047");
+          if (bonusCollected === level.bonusItems.length) {
+            score += 500;
+            sfxWin();
+            spawnFloatingText(player.x + player.w / 2, player.y - 40, "ALL BONUS +500!", "#4ade80");
+          }
         }
       }
     }
