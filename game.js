@@ -905,6 +905,10 @@
         pattern: "zigzag", baseX: 3650, baseY: 260, ampX: 70, ampY: 46, freq: 2.8, phase: "active",
       }
     );
+    // Final timed mission spanning the last stretch to the finish flag
+    lvl.timedZones = [
+      { id: "tzFinal", label: "FINAL MISSION", startX: 3070, endX: 4145, limit: 22, bonus: 600, state: "idle", timeLeft: 22 },
+    ];
     return lvl;
   }
 
@@ -941,6 +945,10 @@
         pattern: "zigzag", baseX: 4035, baseY: 310, ampX: 65, ampY: 58, freq: 2.4, phase: "active",
       }
     );
+    // Final timed mission spanning the last stretch to the finish flag
+    lvl.timedZones = [
+      { id: "tzFinal", label: "FINAL MISSION", startX: 3070, endX: 4145, limit: 22, bonus: 600, state: "idle", timeLeft: 22 },
+    ];
     return lvl;
   }
 
