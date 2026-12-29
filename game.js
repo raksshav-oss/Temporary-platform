@@ -855,13 +855,20 @@
   }
 
   function buildLevel4() {
-    // Master challenge course unlocked after completing Level 3
+    // Master volcanic challenge course unlocked after completing Level 3
     const lvl = buildLevel3();
+    // Narrower elevated platforms for tougher landings (centers preserved)
+    lvl.platforms = lvl.platforms.map((p) => {
+      const nw = Math.max(72, Math.round(p.w * 0.78));
+      return { ...p, x: Math.round(p.x + (p.w - nw) / 2), w: nw };
+    });
+    // Faster horizontal & vertical enemies
     lvl.hazards = lvl.hazards.map((h) =>
       h.axis === "y"
         ? { ...h, vy: Math.round(h.vy * 1.18) }
         : { ...h, vx: Math.round(h.vx * 1.18) }
     );
+    // Faster blinking / bobbing / sweeping dynamic obstacles
     lvl.dynamicObstacles = lvl.dynamicObstacles.map((o) =>
       o.pattern === "blink"
         ? { ...o, cycle: Math.max(2.0, o.cycle * 0.85) }
@@ -2045,8 +2052,14 @@
   function drawSkyAndBackground() {
     const isL2 = currentLevel === 2;
     const isL3 = currentLevel === 3;
+    const isL4 = currentLevel === 4;
     const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    if (isL3) {
+    if (isL4) {
+      sky.addColorStop(0, "#180608");
+      sky.addColorStop(0.45, "#450a0a");
+      sky.addColorStop(0.78, "#9a3412");
+      sky.addColorStop(1, "#f59e0b");
+    } else if (isL3) {
       sky.addColorStop(0, "#020617");
       sky.addColorStop(0.45, "#0f172a");
       sky.addColorStop(0.78, "#0e7490");
