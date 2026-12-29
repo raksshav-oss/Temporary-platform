@@ -393,7 +393,7 @@
 
   // Phase 2: Temporary platform state
   let tempPlatforms = [];
-  const LEVEL_PLAT_LIMITS = { 1: 12, 2: 14, 3: 16, 4: 15 };
+  const LEVEL_PLAT_LIMITS = { 1: 12, 2: 14, 3: 16, 4: 15, 5: 15 };
   let levelPlatsRemaining = LEVEL_PLAT_LIMITS[1];
   let tempCharges = MAX_TEMP_CHARGES;
   let lastRenderedCharges = -1;
@@ -464,22 +464,27 @@
   const LEVEL_2_TIME_LIMIT = 80;
   const LEVEL_3_TIME_LIMIT = 75;
   const LEVEL_4_TIME_LIMIT = 70;
+  const LEVEL_5_TIME_LIMIT = 65;
   const LEVEL_UNLOCK_KEY = "temp_platformer_level2_unlocked";
   const LEVEL_3_UNLOCK_KEY = "temp_platformer_level3_unlocked";
   const LEVEL_4_UNLOCK_KEY = "temp_platformer_level4_unlocked";
+  const LEVEL_5_UNLOCK_KEY = "temp_platformer_level5_unlocked";
 
   let currentLevel = 1;
   let level2Unlocked = false;
   let level3Unlocked = false;
   let level4Unlocked = false;
+  let level5Unlocked = false;
   try {
     level2Unlocked = localStorage.getItem(LEVEL_UNLOCK_KEY) === "1";
     level3Unlocked = localStorage.getItem(LEVEL_3_UNLOCK_KEY) === "1";
     level4Unlocked = localStorage.getItem(LEVEL_4_UNLOCK_KEY) === "1";
+    level5Unlocked = localStorage.getItem(LEVEL_5_UNLOCK_KEY) === "1";
   } catch {
     level2Unlocked = false;
     level3Unlocked = false;
     level4Unlocked = false;
+    level5Unlocked = false;
   }
 
   function buildLevel2() {
@@ -903,8 +908,28 @@
     return lvl;
   }
 
+  function buildLevel5() {
+    // Final Grand Gauntlet unlocked after completing Level 4
+    const lvl = buildLevel4();
+    lvl.hazards = lvl.hazards.map((h) =>
+      h.axis === "y"
+        ? { ...h, vy: Math.round(h.vy * 1.15) }
+        : { ...h, vx: Math.round(h.vx * 1.15) }
+    );
+    lvl.dynamicObstacles = lvl.dynamicObstacles.map((o) =>
+      o.pattern === "blink"
+        ? { ...o, cycle: Math.max(1.8, o.cycle * 0.85) }
+        : { ...o, freq: o.freq * 1.15 }
+    );
+    return lvl;
+  }
+
   function resetGame(targetLevel = currentLevel) {
-    if (targetLevel === 4 && level4Unlocked) {
+    if (targetLevel === 5 && level5Unlocked) {
+      currentLevel = 5;
+      level = buildLevel5();
+      timeRemaining = LEVEL_5_TIME_LIMIT;
+    } else if (targetLevel === 4 && level4Unlocked) {
       currentLevel = 4;
       level = buildLevel4();
       timeRemaining = LEVEL_4_TIME_LIMIT;
@@ -1121,6 +1146,8 @@
         resetGame(3);
       } else if (currentLevel === 3 && level4Unlocked) {
         resetGame(4);
+      } else if (currentLevel === 4 && level5Unlocked) {
+        resetGame(5);
       } else {
         resetGame(1);
       }
@@ -1237,6 +1264,21 @@
           nextLevelBtn.textContent = "Next Level →";
           nextLevelBtn.classList.remove("hidden");
         }
+      } else if (currentLevel === 4) {
+        const ach = [];
+        if (timeRemaining >= 20) ach.push("Speedster");
+        if (level.bonusItems && bonusCollected === level.bonusItems.length) ach.push("Star Hunter");
+        if (levelPlatsRemaining >= 3) ach.push("Tactician");
+        overlayEyebrowEl.textContent = "Level 4 Cleared • Level 5 Unlocked!";
+        overlayTitleEl.textContent = "Level 4 Complete!";
+        overlayMessageEl.textContent = ach.length
+          ? `${reasonText} Achievements: ${ach.join(" • ")}`
+          : reasonText;
+        overlayRestartBtn.textContent = "Restart";
+        if (nextLevelBtn) {
+          nextLevelBtn.textContent = "Next Level →";
+          nextLevelBtn.classList.remove("hidden");
+        }
       } else {
         overlayEyebrowEl.textContent = "Victory";
         overlayTitleEl.textContent = "All Levels Clear!";
@@ -1299,6 +1341,11 @@
       level4Unlocked = true;
       try {
         localStorage.setItem(LEVEL_4_UNLOCK_KEY, "1");
+      } catch {}
+    } else if (currentLevel === 4) {
+      level5Unlocked = true;
+      try {
+        localStorage.setItem(LEVEL_5_UNLOCK_KEY, "1");
       } catch {}
     }
     sfxWin();
