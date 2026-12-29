@@ -820,6 +820,7 @@
       vanishTimer: TEMP_PLAT_VANISH_TIME,
       playerOn: false,
       wasPlayerOn: false,
+      sparkTimer: 0,
       flash: 1,
     };
     tempPlatforms.push(plat);
@@ -896,20 +897,26 @@
     return spawnTempPlatform(pos.x, pos.y);
   }
 
+  function canCollideWithTempPlatform(tp) {
+    return tp && (tp.state === "ready" || tp.state === "triggered");
+  }
+
   function startTempPlatformVanish(tp) {
     if (tp.state === "vanishing") return;
     tp.state = "vanishing";
     tp.vanishTimer = TEMP_PLAT_VANISH_TIME;
     tp.playerOn = false;
+    tp.wasPlayerOn = false;
+    tp.flash = 1;
     sfxPlatVanish();
     spawnParticles(
       tp.x + tp.w / 2,
       tp.y + tp.h / 2,
-      18,
-      ["#38bdf8", "#fbbf24", "#e0f2fe", "#7dd3fc"],
-      180,
-      0.42,
-      380
+      22,
+      ["#38bdf8", "#fbbf24", "#fb7185", "#e0f2fe", "#7dd3fc"],
+      200,
+      0.48,
+      400
     );
   }
 
@@ -920,6 +927,22 @@
       tp.flash = Math.max(0, tp.flash - dt * 4.5);
 
       if (tp.state === "triggered") {
+        // Emit pre-disappear warning sparks while counting down
+        tp.sparkTimer -= dt;
+        const urgency = 1 - Math.max(0, tp.triggerTimer / TEMP_PLAT_HOLD_TIME);
+        if (tp.sparkTimer <= 0) {
+          tp.sparkTimer = Math.max(0.04, 0.14 - urgency * 0.09);
+          spawnParticles(
+            tp.x + Math.random() * tp.w,
+            tp.y + tp.h * 0.4,
+            1,
+            urgency > 0.55 ? ["#fb7185", "#fde047"] : ["#fbbf24", "#fef08a"],
+            55 + urgency * 45,
+            0.28,
+            -90
+          );
+        }
+
         // Disappear immediately after one use once the player steps or jumps off
         if (!tp.playerOn && tp.wasPlayerOn) {
           startTempPlatformVanish(tp);
@@ -1111,7 +1134,7 @@
     // One-way top-surface collision for temporary platforms (prevents tunneling & head bonks)
     if (player.vy >= 0) {
       for (const tp of tempPlatforms) {
-        if (tp.state === "vanishing") continue;
+        if (!canCollideWithTempPlatform(tp)) continue;
         const horizOverlap =
           player.x + player.w > tp.x + 2 && player.x < tp.x + tp.w - 2;
         const crossedTop =
@@ -1435,11 +1458,14 @@
     for (const tp of tempPlatforms) {
       if (tp.x + tp.w < cameraX - 50 || tp.x > cameraX + VIEW_W + 50) continue;
 
-      // Smooth spawn pop-in and vanish shrink-out animation
+      // Smooth spawn pop-in, pre-disappear warning, and vanish shrink/sink/fade animation
       let scaleX = 1;
       let scaleY = 1;
       let alpha = 1;
       let shakeX = 0;
+      let sinkY = 0;
+      let tilt = 0;
+      let urgency = 0;
 
       if (tp.spawnAge < TEMP_PLAT_SPAWN_TIME) {
         const t = tp.spawnAge / TEMP_PLAT_SPAWN_TIME;
@@ -1451,35 +1477,68 @@
 
       if (tp.state === "triggered") {
         const ratio = Math.max(0, tp.triggerTimer / TEMP_PLAT_HOLD_TIME);
-        shakeX = Math.sin(animTime * 68) * (1.2 + (1 - ratio) * 2.8);
+        urgency = 1 - ratio;
+        shakeX = Math.sin(animTime * (55 + urgency * 45)) * (1.2 + urgency * 3.2);
       } else if (tp.state === "vanishing") {
         const ratio = Math.max(0, tp.vanishTimer / TEMP_PLAT_VANISH_TIME);
-        scaleX = 0.6 + 0.4 * ratio;
-        scaleY = ratio;
-        alpha = ratio;
+        const progress = 1 - ratio;
+        const easeIn = progress * progress;
+        scaleX = 1 - 0.38 * easeIn;
+        scaleY = Math.max(0.06, 1 - easeIn);
+        alpha = Math.max(0, ratio * ratio);
+        sinkY = 16 * easeIn;
+        tilt = (tp.id % 2 === 0 ? 1 : -1) * 0.08 * easeIn;
+        urgency = 1;
       }
 
       const cx = tp.x + tp.w / 2 + shakeX;
-      const cy = tp.y + tp.h / 2;
+      const cy = tp.y + tp.h / 2 + sinkY;
 
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(cx, cy);
+      ctx.rotate(tilt);
       ctx.scale(scaleX, scaleY);
 
       const x = -tp.w / 2;
       const y = -tp.h / 2;
 
+      // Pulsing warning halo before disappearing
+      if (tp.state === "triggered") {
+        const pulse = 0.5 + 0.5 * Math.sin(animTime * (16 + urgency * 18));
+        ctx.strokeStyle = urgency > 0.55
+          ? `rgba(251, 113, 133, ${0.25 + pulse * 0.45})`
+          : `rgba(251, 191, 36, ${0.2 + pulse * 0.38})`;
+        ctx.lineWidth = 3 + pulse * 2;
+        drawRoundedRect(x - 3, y - 3, tp.w + 6, tp.h + 6, 8);
+        ctx.stroke();
+      }
+
       // Soft outer glow
-      ctx.shadowColor = tp.state === "triggered" ? "#f59e0b" : "#38bdf8";
-      ctx.shadowBlur = tp.state === "triggered" ? 16 : 12;
+      ctx.shadowColor =
+        tp.state === "vanishing"
+          ? "#fb7185"
+          : tp.state === "triggered"
+            ? urgency > 0.55 ? "#f43f5e" : "#f59e0b"
+            : "#38bdf8";
+      ctx.shadowBlur = tp.state === "triggered" ? 16 + urgency * 8 : 12;
 
       // Body gradient
       const grad = ctx.createLinearGradient(x, y, x, y + tp.h);
-      if (tp.state === "triggered") {
-        grad.addColorStop(0, "#fef08a");
-        grad.addColorStop(0.55, "#f59e0b");
-        grad.addColorStop(1, "#b45309");
+      if (tp.state === "vanishing") {
+        grad.addColorStop(0, "#fecdd3");
+        grad.addColorStop(0.55, "#fb7185");
+        grad.addColorStop(1, "#9f1239");
+      } else if (tp.state === "triggered") {
+        if (urgency > 0.55) {
+          grad.addColorStop(0, "#fef08a");
+          grad.addColorStop(0.5, "#fb923c");
+          grad.addColorStop(1, "#dc2626");
+        } else {
+          grad.addColorStop(0, "#fef08a");
+          grad.addColorStop(0.55, "#f59e0b");
+          grad.addColorStop(1, "#b45309");
+        }
       } else {
         grad.addColorStop(0, "#e0f2fe");
         grad.addColorStop(0.5, "#38bdf8");
@@ -1497,6 +1556,30 @@
       drawRoundedRect(x + 4, y + 2, tp.w - 8, 4, 2);
       ctx.fill();
 
+      // Progressive crack lines before/during disappearing
+      if (tp.state === "triggered" || tp.state === "vanishing") {
+        ctx.strokeStyle = tp.state === "vanishing" ? "rgba(255,255,255,0.9)" : "rgba(127, 29, 29, 0.72)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        // Left crack
+        ctx.moveTo(x + 26, y + 1);
+        ctx.lineTo(x + 22, y + 8);
+        ctx.lineTo(x + 29, y + tp.h - 2);
+        if (urgency > 0.3) {
+          // Center crack
+          ctx.moveTo(0, y + 1);
+          ctx.lineTo(4, y + 7);
+          ctx.lineTo(-3, y + tp.h - 1);
+        }
+        if (urgency > 0.6) {
+          // Right crack
+          ctx.moveTo(x + tp.w - 28, y + 1);
+          ctx.lineTo(x + tp.w - 22, y + 9);
+          ctx.lineTo(x + tp.w - 30, y + tp.h - 2);
+        }
+        ctx.stroke();
+      }
+
       // If triggered, draw draining one-use timer bar along middle
       if (tp.state === "triggered") {
         const ratio = Math.max(0, tp.triggerTimer / TEMP_PLAT_HOLD_TIME);
@@ -1504,7 +1587,7 @@
         ctx.fillRect(x + 8, y + tp.h - 6, tp.w - 16, 3);
         ctx.fillStyle = "#fef9c3";
         ctx.fillRect(x + 8, y + tp.h - 6, (tp.w - 16) * ratio, 3);
-      } else {
+      } else if (tp.state === "ready") {
         // Subtle 1-use diamond glyph
         ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
         ctx.beginPath();
@@ -1516,7 +1599,7 @@
         ctx.fill();
       }
 
-      // Flash pulse on creation / landing trigger
+      // Flash pulse on creation / landing trigger / vanish
       if (tp.flash > 0.05) {
         ctx.fillStyle = `rgba(255, 255, 255, ${tp.flash * 0.6})`;
         drawRoundedRect(x, y, tp.w, tp.h, 6);
@@ -1524,7 +1607,10 @@
       }
 
       // Crisp border
-      ctx.strokeStyle = tp.state === "triggered" ? "#78350f" : "#075985";
+      ctx.strokeStyle =
+        tp.state === "vanishing"
+          ? "#881337"
+          : tp.state === "triggered" ? "#78350f" : "#075985";
       ctx.lineWidth = 2;
       drawRoundedRect(x, y, tp.w, tp.h, 6);
       ctx.stroke();
