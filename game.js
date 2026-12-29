@@ -447,14 +447,19 @@
   }
 
   const LEVEL_2_TIME_LIMIT = 80;
+  const LEVEL_3_TIME_LIMIT = 75;
   const LEVEL_UNLOCK_KEY = "temp_platformer_level2_unlocked";
+  const LEVEL_3_UNLOCK_KEY = "temp_platformer_level3_unlocked";
 
   let currentLevel = 1;
   let level2Unlocked = false;
+  let level3Unlocked = false;
   try {
     level2Unlocked = localStorage.getItem(LEVEL_UNLOCK_KEY) === "1";
+    level3Unlocked = localStorage.getItem(LEVEL_3_UNLOCK_KEY) === "1";
   } catch {
     level2Unlocked = false;
+    level3Unlocked = false;
   }
 
   function buildLevel2() {
@@ -606,9 +611,29 @@
     };
   }
 
+  function buildLevel3() {
+    // High-altitude challenge level unlocked after completing Level 2
+    const lvl = buildLevel2();
+    // Slightly faster enemies and an extra elevated target
+    lvl.hazards = lvl.hazards.map((h) => ({ ...h, vx: Math.round(h.vx * 1.18) }));
+    lvl.targets.push({ x: 3985, y: 245, r: 16, collected: false });
+    return lvl;
+  }
+
   function resetGame(targetLevel = currentLevel) {
-    currentLevel = targetLevel === 2 && level2Unlocked ? 2 : 1;
-    level = currentLevel === 2 ? buildLevel2() : buildLevel();
+    if (targetLevel === 3 && level3Unlocked) {
+      currentLevel = 3;
+      level = buildLevel3();
+      timeRemaining = LEVEL_3_TIME_LIMIT;
+    } else if (targetLevel === 2 && level2Unlocked) {
+      currentLevel = 2;
+      level = buildLevel2();
+      timeRemaining = LEVEL_2_TIME_LIMIT;
+    } else {
+      currentLevel = 1;
+      level = buildLevel();
+      timeRemaining = TIME_LIMIT_SECONDS;
+    }
     player = createPlayer();
     cameraX = 0;
     score = 0;
@@ -616,7 +641,6 @@
     bonusCollected = 0;
     targetsCollected = 0;
     targetReminderTimer = 0;
-    timeRemaining = currentLevel === 2 ? LEVEL_2_TIME_LIMIT : TIME_LIMIT_SECONDS;
     awardedChallenges = new Set();
     timerStarted = false;
     gameState = "playing";
@@ -798,6 +822,8 @@
     nextLevelBtn.addEventListener("click", () => {
       if (currentLevel === 1 && level2Unlocked) {
         resetGame(2);
+      } else if (currentLevel === 2 && level3Unlocked) {
+        resetGame(3);
       } else {
         resetGame(1);
       }
@@ -896,6 +922,15 @@
           nextLevelBtn.textContent = "Next Level →";
           nextLevelBtn.classList.remove("hidden");
         }
+      } else if (currentLevel === 2) {
+        overlayEyebrowEl.textContent = "Level 2 Cleared • Level 3 Unlocked!";
+        overlayTitleEl.textContent = "Level 2 Complete!";
+        overlayMessageEl.textContent = reasonText;
+        overlayRestartBtn.textContent = "Restart";
+        if (nextLevelBtn) {
+          nextLevelBtn.textContent = "Next Level →";
+          nextLevelBtn.classList.remove("hidden");
+        }
       } else {
         overlayEyebrowEl.textContent = "Victory";
         overlayTitleEl.textContent = "All Levels Clear!";
@@ -948,6 +983,11 @@
       level2Unlocked = true;
       try {
         localStorage.setItem(LEVEL_UNLOCK_KEY, "1");
+      } catch {}
+    } else if (currentLevel === 2) {
+      level3Unlocked = true;
+      try {
+        localStorage.setItem(LEVEL_3_UNLOCK_KEY, "1");
       } catch {}
     }
     sfxWin();
