@@ -874,6 +874,11 @@
         ? { ...o, cycle: Math.max(2.0, o.cycle * 0.85) }
         : { ...o, freq: o.freq * 1.15 }
     );
+    // Timed speed-zone challenges
+    lvl.timedZones = [
+      { id: "tz1", label: "SPEED ZONE 1", startX: 800, endX: 1410, limit: 12, bonus: 300, state: "idle", timeLeft: 12 },
+      { id: "tz2", label: "SPEED ZONE 2", startX: 2230, endX: 3070, limit: 14, bonus: 400, state: "idle", timeLeft: 14 },
+    ];
     return lvl;
   }
 
@@ -1999,6 +2004,30 @@
       }
     }
 
+    // Check Level 4 timed section challenges
+    if (level.timedZones) {
+      for (const tz of level.timedZones) {
+        if (tz.state === "idle" && player.x >= tz.startX && player.x < tz.endX) {
+          tz.state = "active";
+          tz.timeLeft = tz.limit;
+          spawnFloatingText(player.x + player.w / 2, player.y - 26, `${tz.label}! ${tz.limit}s`, "#fde047");
+        } else if (tz.state === "active") {
+          tz.timeLeft = Math.max(0, tz.timeLeft - dt);
+          if (player.x >= tz.endX) {
+            tz.state = "done";
+            score += tz.bonus;
+            sfxWin();
+            spawnParticles(player.x + player.w / 2, player.y, 18, ["#4ade80", "#fde047", "#38bdf8"], 170, 0.55, 240);
+            spawnFloatingText(player.x + player.w / 2, player.y - 28, `TIMED CLEAR +${tz.bonus}!`, "#4ade80");
+          } else if (tz.timeLeft <= 0) {
+            tz.state = "failed";
+            sfxPlatEmpty();
+            spawnFloatingText(player.x + player.w / 2, player.y - 28, "SPEED ZONE MISSED!", "#fca5a5");
+          }
+        }
+      }
+    }
+
     // Check Level 3 checkpoints
     if (level.checkpoints) {
       for (const cp of level.checkpoints) {
@@ -2967,6 +2996,31 @@
     drawParticlesAndTexts();
 
     ctx.restore();
+
+    // Draw active Level 4 timed challenge banner (screen-space)
+    if (level.timedZones) {
+      const activeTz = level.timedZones.find((tz) => tz.state === "active");
+      if (activeTz) {
+        const urgent = activeTz.timeLeft <= 4;
+        const pulse = urgent ? 0.65 + 0.35 * Math.sin(animTime * 18) : 1;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = urgent ? "rgba(185, 28, 28, 0.9)" : "rgba(15, 23, 42, 0.85)";
+        drawRoundedRect(VIEW_W / 2 - 115, 14, 230, 34, 10);
+        ctx.fill();
+        ctx.strokeStyle = urgent ? "#fca5a5" : "#f59e0b";
+        ctx.lineWidth = 2;
+        drawRoundedRect(VIEW_W / 2 - 115, 14, 230, 34, 10);
+        ctx.stroke();
+        ctx.fillStyle = urgent ? "#fef2f2" : "#fde047";
+        ctx.font = "800 15px Inter, Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${activeTz.label}: ${activeTz.timeLeft.toFixed(1)}s`, VIEW_W / 2, 31);
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
