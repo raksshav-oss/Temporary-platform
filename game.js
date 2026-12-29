@@ -879,6 +879,17 @@
       { id: "tz1", label: "SPEED ZONE 1", startX: 800, endX: 1410, limit: 12, bonus: 300, state: "idle", timeLeft: 12 },
       { id: "tz2", label: "SPEED ZONE 2", startX: 2230, endX: 3070, limit: 14, bonus: 400, state: "idle", timeLeft: 14 },
     ];
+    // Advanced orbiting & zigzagging hazards
+    lvl.dynamicObstacles.push(
+      {
+        x: 1960, y: 270, w: 28, h: 28,
+        pattern: "orbit", baseX: 1960, baseY: 270, radiusX: 56, radiusY: 42, freq: 2.5, phase: "active",
+      },
+      {
+        x: 3650, y: 260, w: 30, h: 26,
+        pattern: "zigzag", baseX: 3650, baseY: 260, ampX: 70, ampY: 46, freq: 2.8, phase: "active",
+      }
+    );
     return lvl;
   }
 
@@ -1661,6 +1672,14 @@
           obs.phase = "active";
         } else if (obs.pattern === "sweep") {
           obs.x = obs.baseX + Math.sin(animTime * obs.freq) * obs.amp;
+          obs.phase = "active";
+        } else if (obs.pattern === "orbit") {
+          obs.x = obs.baseX + Math.cos(animTime * obs.freq) * obs.radiusX;
+          obs.y = obs.baseY + Math.sin(animTime * obs.freq) * obs.radiusY;
+          obs.phase = "active";
+        } else if (obs.pattern === "zigzag") {
+          obs.x = obs.baseX + Math.sin(animTime * obs.freq) * obs.ampX;
+          obs.y = obs.baseY + Math.sin(animTime * obs.freq * 2) * obs.ampY;
           obs.phase = "active";
         }
       }
