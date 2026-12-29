@@ -7,6 +7,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelValueEl = document.getElementById("levelValue");
   const scoreValueEl = document.getElementById("scoreValue");
   const coinsValueEl = document.getElementById("coinsValue");
   const timerPillEl = document.getElementById("timerPill");
@@ -26,6 +27,7 @@
   const finalTimeEl = document.getElementById("finalTime");
   const finalCoinsEl = document.getElementById("finalCoins");
   const overlayRestartBtn = document.getElementById("overlayRestartBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
 
   const touchLeftBtn = document.getElementById("touchLeft");
   const touchRightBtn = document.getElementById("touchRight");
@@ -408,13 +410,135 @@
     platsPillEl.classList.add(kind);
   }
 
-  function resetGame() {
-    level = buildLevel();
+  const LEVEL_2_TIME_LIMIT = 80;
+  const LEVEL_UNLOCK_KEY = "temp_platformer_level2_unlocked";
+
+  let currentLevel = 1;
+  let level2Unlocked = false;
+  try {
+    level2Unlocked = localStorage.getItem(LEVEL_UNLOCK_KEY) === "1";
+  } catch {
+    level2Unlocked = false;
+  }
+
+  function buildLevel2() {
+    const grounds = [
+      { x: 0, y: GROUND_Y, w: 500, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 1: 500 -> 780 (280px - requires temp platform)
+      { x: 780, y: GROUND_Y, w: 460, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 2: 1240 -> 1410 (170px)
+      { x: 1410, y: GROUND_Y, w: 520, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 3: 1930 -> 2260 (330px - requires temp platforms)
+      { x: 2260, y: GROUND_Y, w: 520, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 4: 2780 -> 3090 (310px - requires temp platforms)
+      { x: 3090, y: GROUND_Y, w: 470, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 5: 3560 -> 3870 (310px - final chasm!)
+      { x: 3870, y: GROUND_Y, w: 450, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+    ];
+
+    const platforms = [
+      { x: 210, y: 360, w: 120, h: 22, kind: "platform" },
+      { x: 360, y: 295, w: 110, h: 22, kind: "platform" },
+      { x: 910, y: 355, w: 130, h: 22, kind: "platform" },
+      { x: 1080, y: 285, w: 120, h: 22, kind: "platform" },
+      { x: 1520, y: 350, w: 130, h: 22, kind: "platform" },
+      { x: 1700, y: 275, w: 150, h: 22, kind: "platform" },
+      { x: 2380, y: 355, w: 130, h: 22, kind: "platform" },
+      { x: 2560, y: 285, w: 140, h: 22, kind: "platform" },
+      { x: 3180, y: 350, w: 130, h: 22, kind: "platform" },
+      { x: 3360, y: 280, w: 140, h: 22, kind: "platform" },
+      { x: 3930, y: 355, w: 110, h: 22, kind: "platform" },
+    ];
+
+    const blocks = [
+      { x: 420, y: GROUND_Y - 56, w: 44, h: 56, kind: "crate" },
+      { x: 1160, y: GROUND_Y - 46, w: 44, h: 46, kind: "crate" },
+      { x: 1850, y: GROUND_Y - 68, w: 48, h: 68, kind: "crate" },
+      { x: 2690, y: GROUND_Y - 64, w: 46, h: 64, kind: "crate" },
+      { x: 3480, y: GROUND_Y - 70, w: 48, h: 70, kind: "crate" },
+    ];
+
+    const spikes = [
+      { x: 860, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 1480, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 1680, y: GROUND_Y - 26, w: 88, h: 26 },
+      { x: 2340, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 3140, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 3990, y: GROUND_Y - 26, w: 44, h: 26 },
+    ];
+
+    const hazards = [
+      { x: 1090, y: 285 - 28, w: 30, h: 28, minX: 1084, maxX: 1166, vx: 82 },
+      { x: 1715, y: 275 - 28, w: 30, h: 28, minX: 1705, maxX: 1815, vx: 98 },
+      { x: 2470, y: GROUND_Y - 30, w: 32, h: 30, minX: 2425, maxX: 2645, vx: 112 },
+      { x: 3290, y: GROUND_Y - 30, w: 32, h: 30, minX: 3225, maxX: 3430, vx: 115 },
+    ];
+
+    const coinCoords = [
+      [250, 320], [290, 320], [415, 255],
+      [640, 330], [700, 310],
+      [960, 315], [1000, 315], [1140, 240],
+      [1325, 340],
+      [1585, 308], [1760, 232], [1800, 232],
+      [2050, 330], [2110, 305], [2170, 330],
+      [2445, 312], [2620, 242], [2660, 242],
+      [2900, 325], [2970, 305],
+      [3245, 308], [3420, 236], [3460, 236],
+      [3680, 325], [3745, 305], [3800, 325],
+      [3985, 312],
+    ];
+
+    const coins = coinCoords.map(([x, y], index) => ({
+      x,
+      y,
+      r: 12,
+      collected: false,
+      phase: index * 0.45,
+    }));
+
+    const finishFlag = {
+      x: 4140,
+      baseY: GROUND_Y,
+      poleH: 150,
+      triggerW: 44,
+      triggerH: 155,
+    };
+
+    const clouds = [
+      { x: 100, y: 78, s: 1.05 }, { x: 420, y: 116, s: 0.8 },
+      { x: 760, y: 72, s: 1.15 }, { x: 1120, y: 108, s: 0.85 },
+      { x: 1500, y: 80, s: 1.0 }, { x: 1890, y: 118, s: 0.9 },
+    ];
+    const hills = [
+      { x: -60, w: 380, h: 185, color: "#4d7c6f" },
+      { x: 280, w: 430, h: 215, color: "#3f6a5e" },
+      { x: 690, w: 360, h: 165, color: "#4d7c6f" },
+      { x: 1040, w: 450, h: 225, color: "#3f6a5e" },
+      { x: 1470, w: 390, h: 175, color: "#4d7c6f" },
+    ];
+    const bushes = [
+      { x: 120, y: GROUND_Y, r: 22 },
+      { x: 820, y: GROUND_Y, r: 20 },
+      { x: 1450, y: GROUND_Y, r: 24 },
+      { x: 2300, y: GROUND_Y, r: 22 },
+      { x: 3120, y: GROUND_Y, r: 20 },
+      { x: 3900, y: GROUND_Y, r: 25 },
+    ];
+
+    return {
+      solids: [...grounds, ...platforms, ...blocks],
+      grounds, platforms, blocks, spikes, hazards, coins, finishFlag, clouds, hills, bushes,
+    };
+  }
+
+  function resetGame(targetLevel = currentLevel) {
+    currentLevel = targetLevel === 2 && level2Unlocked ? 2 : 1;
+    level = currentLevel === 2 ? buildLevel2() : buildLevel();
     player = createPlayer();
     cameraX = 0;
     score = 0;
     coinsCollected = 0;
-    timeRemaining = TIME_LIMIT_SECONDS;
+    timeRemaining = currentLevel === 2 ? LEVEL_2_TIME_LIMIT : TIME_LIMIT_SECONDS;
     awardedChallenges = new Set();
     timerStarted = false;
     gameState = "playing";
@@ -590,8 +714,17 @@
     tryCreateTempPlatformAt(worldX, worldY);
   });
 
-  restartBtn.addEventListener("click", resetGame);
-  overlayRestartBtn.addEventListener("click", resetGame);
+  restartBtn.addEventListener("click", () => resetGame(currentLevel));
+  overlayRestartBtn.addEventListener("click", () => resetGame(currentLevel));
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => {
+      if (currentLevel === 1 && level2Unlocked) {
+        resetGame(2);
+      } else {
+        resetGame(1);
+      }
+    });
+  }
 
   muteBtn.addEventListener("click", () => {
     muted = !muted;
@@ -644,6 +777,7 @@
   }
 
   function updateHud() {
+    if (levelValueEl) levelValueEl.textContent = String(currentLevel);
     scoreValueEl.textContent = String(score);
     coinsValueEl.textContent = `${coinsCollected}/${level.coins.length}`;
     timerValueEl.textContent = formatTime(Math.max(0, timeRemaining));
@@ -665,17 +799,33 @@
     overlayEyebrowEl.classList.remove("win", "lose");
 
     if (status === "won") {
-      overlayEyebrowEl.textContent = "Level Complete";
       overlayEyebrowEl.classList.add("win");
-      overlayTitleEl.textContent = "Finish Flag Reached!";
-      overlayMessageEl.textContent = reasonText;
-      overlayRestartBtn.textContent = "Play Again";
+      if (currentLevel === 1) {
+        overlayEyebrowEl.textContent = "Level 1 Cleared • Level 2 Unlocked!";
+        overlayTitleEl.textContent = "Level 1 Complete!";
+        overlayMessageEl.textContent = reasonText;
+        overlayRestartBtn.textContent = "Restart";
+        if (nextLevelBtn) {
+          nextLevelBtn.textContent = "Next Level →";
+          nextLevelBtn.classList.remove("hidden");
+        }
+      } else {
+        overlayEyebrowEl.textContent = "Victory";
+        overlayTitleEl.textContent = "All Levels Clear!";
+        overlayMessageEl.textContent = reasonText;
+        overlayRestartBtn.textContent = "Restart";
+        if (nextLevelBtn) {
+          nextLevelBtn.textContent = "Play Level 1";
+          nextLevelBtn.classList.remove("hidden");
+        }
+      }
     } else {
-      overlayEyebrowEl.textContent = "Run Ended";
+      overlayEyebrowEl.textContent = `Level ${currentLevel} • Run Ended`;
       overlayEyebrowEl.classList.add("lose");
       overlayTitleEl.textContent = "Oops! Try Again";
       overlayMessageEl.textContent = reasonText;
-      overlayRestartBtn.textContent = "Restart Level";
+      overlayRestartBtn.textContent = "Restart";
+      if (nextLevelBtn) nextLevelBtn.classList.add("hidden");
     }
 
     finalScoreEl.textContent = String(score);
@@ -707,6 +857,12 @@
     const timeBonus = Math.max(0, Math.round(timeRemaining * TIME_BONUS_PER_SEC));
     const totalBonus = FINISH_BONUS + timeBonus;
     score += totalBonus;
+    if (currentLevel === 1) {
+      level2Unlocked = true;
+      try {
+        localStorage.setItem(LEVEL_UNLOCK_KEY, "1");
+      } catch {}
+    }
     sfxWin();
     spawnParticles(
       level.finishFlag.x,

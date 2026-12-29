@@ -11,6 +11,10 @@
     <header class="hud" aria-label="Game status and controls">
       <div class="hud-stats">
         <div class="stat-pill" aria-live="polite">
+          <span class="stat-label">Level</span>
+          <span class="stat-value" id="levelValue">1</span>
+        </div>
+        <div class="stat-pill" aria-live="polite">
           <span class="stat-label">Score</span>
           <span class="stat-value" id="scoreValue">0</span>
         </div>
@@ -63,9 +67,14 @@
             </div>
           </div>
 
-          <button id="overlayRestartBtn" class="btn btn-primary btn-large" type="button">
-            Play Again
-          </button>
+          <div class="overlay-actions">
+            <button id="overlayRestartBtn" class="btn btn-secondary btn-large" type="button">
+              Restart
+            </button>
+            <button id="nextLevelBtn" class="btn btn-primary btn-large hidden" type="button">
+              Next Level →
+            </button>
+          </div>
         </div>
       </div>
     </main>
