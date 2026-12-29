@@ -102,6 +102,29 @@ body {
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
 }
 
+.stat-pill-timer.low-time {
+  border-color: rgba(245, 158, 11, 0.75);
+}
+
+.stat-pill-timer.low-time .stat-value {
+  color: #fde047;
+}
+
+.stat-pill-timer.critical-time {
+  border-color: rgba(239, 68, 68, 0.9);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+  animation: timerPulse 0.6s ease-in-out infinite alternate;
+}
+
+.stat-pill-timer.critical-time .stat-value {
+  color: #fca5a5;
+}
+
+@keyframes timerPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
 .plat-pips {
   display: inline-flex;
   align-items: center;

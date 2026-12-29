@@ -9,6 +9,7 @@
 
   const scoreValueEl = document.getElementById("scoreValue");
   const coinsValueEl = document.getElementById("coinsValue");
+  const timerPillEl = document.getElementById("timerPill");
   const timerValueEl = document.getElementById("timerValue");
   const platsPillEl = document.getElementById("platsPill");
   const platPipsEl = document.getElementById("platPips");
@@ -54,7 +55,12 @@
 
   const FINISH_BONUS = 500;
   const COIN_SCORE = 100;
-  const PAR_TIME_SECONDS = 60;
+  const TIME_LIMIT_SECONDS = 90;
+  const TIME_BONUS_PER_SEC = 10;
+  const CHASM_BONUSES = [
+    { id: "gap4", triggerX: 3130, bonus: 250, label: "CHASM +250" },
+    { id: "gap5", triggerX: 3860, bonus: 350, label: "CHASM +350" },
+  ];
 
   // Temporary platform constants (Phase 2)
   const TEMP_PLAT_W = 104;
@@ -325,7 +331,8 @@
   let cameraX = 0;
   let score = 0;
   let coinsCollected = 0;
-  let elapsedTime = 0;
+  let timeRemaining = TIME_LIMIT_SECONDS;
+  let awardedChallenges = new Set();
   let timerStarted = false;
   let gameState = "playing"; // "playing" | "won" | "lost"
   let animTime = 0;
@@ -407,7 +414,8 @@
     cameraX = 0;
     score = 0;
     coinsCollected = 0;
-    elapsedTime = 0;
+    timeRemaining = TIME_LIMIT_SECONDS;
+    awardedChallenges = new Set();
     timerStarted = false;
     gameState = "playing";
     particles = [];
@@ -638,7 +646,11 @@
   function updateHud() {
     scoreValueEl.textContent = String(score);
     coinsValueEl.textContent = `${coinsCollected}/${level.coins.length}`;
-    timerValueEl.textContent = formatTime(elapsedTime);
+    timerValueEl.textContent = formatTime(Math.max(0, timeRemaining));
+    if (timerPillEl) {
+      timerPillEl.classList.toggle("low-time", timeRemaining <= 20 && timeRemaining > 10);
+      timerPillEl.classList.toggle("critical-time", timeRemaining <= 10);
+    }
     if (platsValueEl) platsValueEl.textContent = `${tempCharges}/${MAX_TEMP_CHARGES}`;
     renderPlatPips();
     const progress = Math.max(
@@ -667,7 +679,7 @@
     }
 
     finalScoreEl.textContent = String(score);
-    finalTimeEl.textContent = formatTime(elapsedTime);
+    finalTimeEl.textContent = formatTime(Math.max(0, timeRemaining));
     finalCoinsEl.textContent = `${coinsCollected}/${level.coins.length}`;
   }
 
@@ -692,7 +704,7 @@
   function triggerWin() {
     if (gameState !== "playing") return;
     gameState = "won";
-    const timeBonus = Math.max(0, Math.round((PAR_TIME_SECONDS - elapsedTime) * 10));
+    const timeBonus = Math.max(0, Math.round(timeRemaining * TIME_BONUS_PER_SEC));
     const totalBonus = FINISH_BONUS + timeBonus;
     score += totalBonus;
     sfxWin();
@@ -1023,7 +1035,11 @@
     if (gameState !== "playing") return;
 
     if (timerStarted) {
-      elapsedTime += dt;
+      timeRemaining = Math.max(0, timeRemaining - dt);
+      if (timeRemaining <= 0) {
+        triggerLoss("Time's up! Reach the finish flag before the countdown ends.");
+        return;
+      }
     }
 
     // Update patrolling hazard blocks
@@ -1261,6 +1277,17 @@
         sfxCoin();
         spawnParticles(coin.x, coin.y, 10, ["#facc15", "#fef08a", "#f59e0b"], 130, 0.38, 260);
         spawnFloatingText(coin.x, coin.y - 12, `+${COIN_SCORE}`, "#fef08a");
+      }
+    }
+
+    // Check chasm challenge bonuses (reward crossing temp-platform gaps)
+    for (const ch of CHASM_BONUSES) {
+      if (!awardedChallenges.has(ch.id) && player.grounded && !player.standingOnTemp && player.x >= ch.triggerX) {
+        awardedChallenges.add(ch.id);
+        score += ch.bonus;
+        sfxWin();
+        spawnParticles(player.x + player.w / 2, player.y, 16, ["#4ade80", "#fef08a", "#38bdf8"], 160, 0.55, 280);
+        spawnFloatingText(player.x + player.w / 2, player.y - 24, ch.label, "#4ade80");
       }
     }
 

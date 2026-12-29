@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 1 Platformer</title>
+  <title>Temporary Platformer</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -18,9 +18,9 @@
           <span class="stat-label">Coins</span>
           <span class="stat-value" id="coinsValue">0/0</span>
         </div>
-        <div class="stat-pill" aria-live="polite">
+        <div class="stat-pill stat-pill-timer" id="timerPill" aria-live="polite" title="Countdown timer">
           <span class="stat-label">Time</span>
-          <span class="stat-value" id="timerValue">00:00.0</span>
+          <span class="stat-value" id="timerValue">01:30.0</span>
         </div>
         <div class="stat-pill stat-pill-plats" id="platsPill" aria-live="polite" title="Temporary platforms (refill on permanent ground)">
           <span class="stat-label">Plats</span>
@@ -54,8 +54,8 @@
               <span id="finalScore" class="metric-value">0</span>
             </div>
             <div class="metric">
-              <span class="metric-label">Time</span>
-              <span id="finalTime" class="metric-value">00:00.0</span>
+              <span class="metric-label">Time Left</span>
+              <span id="finalTime" class="metric-value">01:30.0</span>
             </div>
             <div class="metric">
               <span class="metric-label">Coins</span>
