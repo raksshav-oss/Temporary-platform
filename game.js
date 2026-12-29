@@ -310,10 +310,25 @@
       { x: 3500, y: GROUND_Y, r: 26 },
     ];
 
+    // Moving platforms (horizontal & vertical)
+    const movingPlatforms = [
+      {
+        x: 1380, y: 315, w: 108, h: 20,
+        startX: 1365, startY: 315, endX: 1515, endY: 315,
+        speed: 82, t: 0, dir: 1, dx: 0, dy: 0,
+      },
+      {
+        x: 2880, y: 345, w: 108, h: 20,
+        startX: 2880, startY: 270, endX: 2880, endY: 375,
+        speed: 78, t: 0.35, dir: 1, dx: 0, dy: 0,
+      },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
       grounds,
       platforms,
+      movingPlatforms,
       blocks,
       spikes,
       hazards,
@@ -525,9 +540,32 @@
       { x: 3900, y: GROUND_Y, r: 25 },
     ];
 
+    const movingPlatforms = [
+      {
+        x: 560, y: 350, w: 104, h: 20,
+        startX: 540, startY: 350, endX: 660, endY: 350,
+        speed: 95, t: 0, dir: 1, dx: 0, dy: 0,
+      },
+      {
+        x: 1275, y: 335, w: 102, h: 20,
+        startX: 1275, startY: 260, endX: 1275, endY: 375,
+        speed: 92, t: 0.5, dir: -1, dx: 0, dy: 0,
+      },
+      {
+        x: 2010, y: 325, w: 104, h: 20,
+        startX: 1985, startY: 325, endX: 2135, endY: 325,
+        speed: 105, t: 0.2, dir: 1, dx: 0, dy: 0,
+      },
+      {
+        x: 3630, y: 335, w: 104, h: 20,
+        startX: 3630, startY: 255, endX: 3630, endY: 375,
+        speed: 100, t: 0.1, dir: 1, dx: 0, dy: 0,
+      },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, blocks, spikes, hazards, coins, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, finishFlag, clouds, hills, bushes,
     };
   }
 
@@ -1198,6 +1236,27 @@
       }
     }
 
+    // Update moving platforms (horizontal & vertical smooth oscillation)
+    for (const mp of level.movingPlatforms) {
+      const prevX = mp.x;
+      const prevY = mp.y;
+      const dist = Math.hypot(mp.endX - mp.startX, mp.endY - mp.startY) || 1;
+      mp.t += (mp.speed / dist) * dt * mp.dir;
+      if (mp.t >= 1) {
+        mp.t = 1;
+        mp.dir = -1;
+      } else if (mp.t <= 0) {
+        mp.t = 0;
+        mp.dir = 1;
+      }
+      // Smoothstep easing at endpoints for natural turnarounds
+      const ease = mp.t * mp.t * (3 - 2 * mp.t);
+      mp.x = mp.startX + (mp.endX - mp.startX) * ease;
+      mp.y = mp.startY + (mp.endY - mp.startY) * ease;
+      mp.dx = mp.x - prevX;
+      mp.dy = mp.y - prevY;
+    }
+
     // Update patrolling hazard blocks
     for (const h of level.hazards) {
       h.x += h.vx * dt;
@@ -1312,6 +1371,29 @@
         } else if (player.vy < 0) {
           player.y = solid.y + solid.h;
           player.vy = 0;
+        }
+      }
+    }
+
+    // One-way swept top-surface collision for moving platforms (carries player smoothly)
+    if (player.vy >= 0) {
+      for (const mp of level.movingPlatforms) {
+        const horizOverlap =
+          player.x + player.w > mp.x + 2 && player.x < mp.x + mp.w - 2;
+        const crossedTop =
+          prevBottom <= mp.y + 10 + Math.max(0, -mp.dy) &&
+          player.y + player.h >= mp.y - Math.max(0, mp.dy);
+
+        if (horizOverlap && crossedTop) {
+          player.y = mp.y - player.h;
+          player.x += mp.dx;
+          if (!wasGrounded && player.vy > 200) {
+            player.squashX = 1.15;
+            player.squashY = 0.85;
+          }
+          player.vy = 0;
+          player.grounded = true;
+          break;
         }
       }
     }
@@ -1663,6 +1745,48 @@
 
       ctx.fillStyle = "#fbbf24";
       ctx.fillRect(b.x + 6, b.y + 3, b.w - 12, 4);
+    }
+  }
+
+  function drawMovingPlatforms() {
+    for (const mp of level.movingPlatforms) {
+      // Guide rail track between endpoints
+      ctx.save();
+      ctx.strokeStyle = currentLevel === 2 ? "rgba(253, 230, 138, 0.35)" : "rgba(15, 23, 42, 0.25)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(mp.startX + mp.w / 2, mp.startY + mp.h / 2);
+      ctx.lineTo(mp.endX + mp.w / 2, mp.endY + mp.h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Platform body
+      ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+      drawRoundedRect(mp.x + 3, mp.y + 5, mp.w, mp.h, 6);
+      ctx.fill();
+
+      const grad = ctx.createLinearGradient(mp.x, mp.y, mp.x, mp.y + mp.h);
+      grad.addColorStop(0, "#fef3c7");
+      grad.addColorStop(0.45, "#f59e0b");
+      grad.addColorStop(1, "#92400e");
+      ctx.fillStyle = grad;
+      drawRoundedRect(mp.x, mp.y, mp.w, mp.h, 6);
+      ctx.fill();
+
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 2;
+      drawRoundedRect(mp.x, mp.y, mp.w, mp.h, 6);
+      ctx.stroke();
+
+      // Center indicator rivets
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.arc(mp.x + 14, mp.y + mp.h / 2, 3, 0, Math.PI * 2);
+      ctx.arc(mp.x + mp.w - 14, mp.y + mp.h / 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
     }
   }
 
@@ -2163,6 +2287,7 @@
     drawBushes();
     drawStartSign();
     drawGroundsAndPlatforms();
+    drawMovingPlatforms();
     drawTempPlatformPreview();
     drawTempPlatforms();
     drawSpikesAndHazards();
