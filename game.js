@@ -377,6 +377,7 @@
   let player;
   let cameraX = 0;
   let score = 0;
+  let totalGameScore = 0;
   let coinsCollected = 0;
   let bonusCollected = 0;
   let targetsCollected = 0;
@@ -1308,9 +1309,9 @@
           nextLevelBtn.classList.remove("hidden");
         }
       } else {
-        overlayEyebrowEl.textContent = "Victory";
-        overlayTitleEl.textContent = "All Levels Clear!";
-        overlayMessageEl.textContent = reasonText;
+        overlayEyebrowEl.textContent = "All 5 Levels Complete!";
+        overlayTitleEl.textContent = "GRAND VICTORY!";
+        overlayMessageEl.textContent = `${reasonText} Total Game Score: ${totalGameScore}`;
         overlayRestartBtn.textContent = "Restart";
         if (nextLevelBtn) {
           nextLevelBtn.textContent = "Play Level 1";
@@ -1355,6 +1356,7 @@
     const timeBonus = Math.max(0, Math.round(timeRemaining * TIME_BONUS_PER_SEC));
     const totalBonus = FINISH_BONUS + timeBonus;
     score += totalBonus;
+    totalGameScore += score;
     if (currentLevel === 1) {
       level2Unlocked = true;
       try {
@@ -1380,11 +1382,11 @@
     spawnParticles(
       level.finishFlag.x,
       level.finishFlag.baseY - level.finishFlag.poleH + 22,
-      55,
-      ["#22c55e", "#f59e0b", "#38bdf8", "#f43f5e", "#fef08a"],
-      280,
-      1.15,
-      360
+      currentLevel === 5 ? 120 : 55,
+      ["#22c55e", "#f59e0b", "#38bdf8", "#f43f5e", "#fef08a", "#e879f9"],
+      currentLevel === 5 ? 360 : 280,
+      currentLevel === 5 ? 1.5 : 1.15,
+      340
     );
     spawnFloatingText(
       level.finishFlag.x,
