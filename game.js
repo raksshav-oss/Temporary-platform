@@ -10,6 +10,7 @@
   const levelValueEl = document.getElementById("levelValue");
   const scoreValueEl = document.getElementById("scoreValue");
   const coinsValueEl = document.getElementById("coinsValue");
+  const bonusValueEl = document.getElementById("bonusValue");
   const targetsPillEl = document.getElementById("targetsPill");
   const targetsValueEl = document.getElementById("targetsValue");
   const timerPillEl = document.getElementById("timerPill");
@@ -118,6 +119,13 @@
     ensureAudio();
     playTone({ freqStart: 780, freqEnd: 1180, duration: 0.09, type: "sine", volume: 0.12 });
     playTone({ freqStart: 1180, freqEnd: 1560, duration: 0.12, type: "sine", volume: 0.09, delay: 0.05 });
+  }
+
+  function sfxBonus() {
+    ensureAudio();
+    playTone({ freqStart: 660, freqEnd: 880, duration: 0.1, type: "triangle", volume: 0.13 });
+    playTone({ freqStart: 880, freqEnd: 1320, duration: 0.12, type: "triangle", volume: 0.12, delay: 0.06 });
+    playTone({ freqStart: 1320, freqEnd: 1760, duration: 0.16, type: "sine", volume: 0.11, delay: 0.12 });
   }
 
   function sfxHurt() {
@@ -326,6 +334,13 @@
       },
     ];
 
+    const bonusItems = [
+      { x: 490, y: 215, r: 14, collected: false },
+      { x: 1170, y: 195, r: 14, collected: false },
+      { x: 1915, y: 185, r: 14, collected: false },
+      { x: 3420, y: 215, r: 14, collected: false },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
       grounds,
@@ -335,6 +350,7 @@
       spikes,
       hazards,
       coins,
+      bonusItems,
       finishFlag,
       clouds,
       hills,
@@ -350,6 +366,7 @@
   let cameraX = 0;
   let score = 0;
   let coinsCollected = 0;
+  let bonusCollected = 0;
   let targetsCollected = 0;
   let targetReminderTimer = 0;
   let timeRemaining = TIME_LIMIT_SECONDS;
@@ -576,9 +593,16 @@
       { x: 3430, y: 195, r: 16, collected: false },  // high spot before final chasm
     ];
 
+    const bonusItems = [
+      { x: 260, y: 265, r: 14, collected: false },
+      { x: 980, y: 250, r: 14, collected: false },
+      { x: 1780, y: 175, r: 14, collected: false },
+      { x: 3245, y: 245, r: 14, collected: false },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, targets, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
     };
   }
 
@@ -589,6 +613,7 @@
     cameraX = 0;
     score = 0;
     coinsCollected = 0;
+    bonusCollected = 0;
     targetsCollected = 0;
     targetReminderTimer = 0;
     timeRemaining = currentLevel === 2 ? LEVEL_2_TIME_LIMIT : TIME_LIMIT_SECONDS;
@@ -833,6 +858,10 @@
     if (levelValueEl) levelValueEl.textContent = String(currentLevel);
     scoreValueEl.textContent = String(score);
     coinsValueEl.textContent = `${coinsCollected}/${level.coins.length}`;
+    if (bonusValueEl) {
+      const totalBonusItems = level.bonusItems ? level.bonusItems.length : 0;
+      bonusValueEl.textContent = `${bonusCollected}/${totalBonusItems}`;
+    }
     if (targetsPillEl && targetsValueEl) {
       const totalTargets = level.targets ? level.targets.length : 0;
       targetsPillEl.classList.toggle("hidden", totalTargets === 0);
@@ -1549,6 +1578,29 @@
       }
     }
 
+    // Collect bonus star items (+250 score & +1 temp platform charge)
+    if (level.bonusItems) {
+      for (const bi of level.bonusItems) {
+        if (bi.collected) continue;
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+        const dx = cx - bi.x;
+        const dy = cy - bi.y;
+        if (dx * dx + dy * dy <= (bi.r + 20) * (bi.r + 20)) {
+          bi.collected = true;
+          bonusCollected += 1;
+          score += 250;
+          if (tempCharges < MAX_TEMP_CHARGES) {
+            tempCharges += 1;
+            flashPlatPill("refilled");
+          }
+          sfxBonus();
+          spawnParticles(bi.x, bi.y, 16, ["#fde047", "#f59e0b", "#ffffff", "#38bdf8"], 170, 0.5, 240);
+          spawnFloatingText(bi.x, bi.y - 18, "+250 BONUS!", "#fde047");
+        }
+      }
+    }
+
     // Collect Level 2 targets (required to unlock finish flag)
     if (targetReminderTimer > 0) targetReminderTimer = Math.max(0, targetReminderTimer - dt);
     if (level.targets) {
@@ -2102,6 +2154,39 @@
     }
   }
 
+  function drawBonusItems() {
+    if (!level.bonusItems) return;
+    for (const bi of level.bonusItems) {
+      if (bi.collected) continue;
+      if (bi.x < cameraX - 40 || bi.x > cameraX + VIEW_W + 40) continue;
+
+      const bob = Math.sin(animTime * 4.5 + bi.x * 0.02) * 5;
+      const rot = animTime * 1.8;
+
+      ctx.save();
+      ctx.translate(bi.x, bi.y + bob);
+      ctx.rotate(rot);
+
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? bi.r : bi.r * 0.45;
+        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function drawTargets() {
     if (!level.targets) return;
     for (const tg of level.targets) {
@@ -2388,6 +2473,7 @@
     drawTempPlatforms();
     drawSpikesAndHazards();
     drawCoins();
+    drawBonusItems();
     drawTargets();
     drawFinishFlag();
     drawPlayer();
