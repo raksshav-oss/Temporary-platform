@@ -1474,32 +1474,46 @@
   // Rendering
   // ---------------------------------------------------------------------------
   function drawSkyAndBackground() {
+    const isL2 = currentLevel === 2;
     const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    sky.addColorStop(0, "#38bdf8");
-    sky.addColorStop(0.62, "#bae6fd");
-    sky.addColorStop(1, "#e0f2fe");
+    if (isL2) {
+      sky.addColorStop(0, "#1e1b4b");
+      sky.addColorStop(0.45, "#6b21a8");
+      sky.addColorStop(0.78, "#db2777");
+      sky.addColorStop(1, "#f59e0b");
+    } else {
+      sky.addColorStop(0, "#38bdf8");
+      sky.addColorStop(0.62, "#bae6fd");
+      sky.addColorStop(1, "#e0f2fe");
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // Sun
-    const sunX = 815 - cameraX * 0.03;
-    const sunY = 92;
-    const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 85);
-    sunGlow.addColorStop(0, "rgba(254, 240, 138, 0.95)");
-    sunGlow.addColorStop(0.45, "rgba(254, 240, 138, 0.35)");
-    sunGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+    // Sun / Sunset disc
+    const sunX = (isL2 ? 720 : 815) - cameraX * 0.03;
+    const sunY = isL2 ? 170 : 92;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, isL2 ? 120 : 85);
+    if (isL2) {
+      sunGlow.addColorStop(0, "rgba(254, 215, 170, 0.95)");
+      sunGlow.addColorStop(0.45, "rgba(251, 146, 60, 0.4)");
+      sunGlow.addColorStop(1, "rgba(251, 146, 60, 0)");
+    } else {
+      sunGlow.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+      sunGlow.addColorStop(0.45, "rgba(254, 240, 138, 0.35)");
+      sunGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+    }
     ctx.fillStyle = sunGlow;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 85, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, isL2 ? 120 : 85, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#fef08a";
+    ctx.fillStyle = isL2 ? "#fed7aa" : "#fef08a";
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 32, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, isL2 ? 42 : 32, 0, Math.PI * 2);
     ctx.fill();
 
     // Parallax clouds
-    ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+    ctx.fillStyle = isL2 ? "rgba(253, 186, 116, 0.35)" : "rgba(255, 255, 255, 0.88)";
     for (const c of level.clouds) {
       const x = ((c.x - cameraX * 0.16 + animTime * 7) % (VIEW_W + 420) + (VIEW_W + 420)) % (VIEW_W + 420) - 180;
       const y = c.y;
@@ -1548,15 +1562,16 @@
   }
 
   function drawBushes() {
+    const isL2 = currentLevel === 2;
     for (const b of level.bushes) {
-      ctx.fillStyle = "#16a34a";
+      ctx.fillStyle = isL2 ? "#4c1d95" : "#16a34a";
       ctx.beginPath();
       ctx.arc(b.x, b.y - b.r * 0.45, b.r * 0.72, 0, Math.PI * 2);
       ctx.arc(b.x - b.r * 0.65, b.y - b.r * 0.25, b.r * 0.52, 0, Math.PI * 2);
       ctx.arc(b.x + b.r * 0.65, b.y - b.r * 0.25, b.r * 0.52, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#22c55e";
+      ctx.fillStyle = isL2 ? "#7c3aed" : "#22c55e";
       ctx.beginPath();
       ctx.arc(b.x - 4, b.y - b.r * 0.62, b.r * 0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -1564,33 +1579,34 @@
   }
 
   function drawGroundsAndPlatforms() {
+    const isL2 = currentLevel === 2;
     // Grounds
     for (const g of level.grounds) {
       if (g.x + g.w < cameraX - 40 || g.x > cameraX + VIEW_W + 40) continue;
 
-      // Dirt body
-      ctx.fillStyle = "#7c4a2d";
+      // Dirt / canyon rock body
+      ctx.fillStyle = isL2 ? "#3b2246" : "#7c4a2d";
       ctx.fillRect(g.x, g.y + 12, g.w, g.h - 12);
 
       // Subtle earth stripes
-      ctx.fillStyle = "#6b3e24";
+      ctx.fillStyle = isL2 ? "#2d1936" : "#6b3e24";
       for (let bx = g.x + 12; bx < g.x + g.w - 20; bx += 64) {
         ctx.fillRect(bx, g.y + 34, 28, 12);
         ctx.fillRect(bx + 20, g.y + 66, 24, 10);
       }
 
-      // Grass cap
-      ctx.fillStyle = "#22c55e";
+      // Grass / twilight ridge cap
+      ctx.fillStyle = isL2 ? "#c026d3" : "#22c55e";
       ctx.fillRect(g.x, g.y, g.w, 18);
-      ctx.fillStyle = "#16a34a";
+      ctx.fillStyle = isL2 ? "#86198f" : "#16a34a";
       ctx.fillRect(g.x, g.y + 14, g.w, 7);
 
       // Top highlight edge
-      ctx.fillStyle = "#4ade80";
+      ctx.fillStyle = isL2 ? "#f0abfc" : "#4ade80";
       ctx.fillRect(g.x, g.y, g.w, 4);
 
       // Crisp side borders near gaps
-      ctx.strokeStyle = "#452616";
+      ctx.strokeStyle = isL2 ? "#1e1b4b" : "#452616";
       ctx.lineWidth = 2;
       ctx.strokeRect(g.x + 1, g.y + 1, g.w - 2, g.h);
     }
@@ -1604,17 +1620,17 @@
       drawRoundedRect(p.x + 3, p.y + 6, p.w, p.h, 7);
       ctx.fill();
 
-      // Timber base
-      ctx.fillStyle = "#92400e";
+      // Timber / twilight stone base
+      ctx.fillStyle = isL2 ? "#4a2545" : "#92400e";
       drawRoundedRect(p.x, p.y, p.w, p.h, 7);
       ctx.fill();
 
-      // Grass top strip
-      ctx.fillStyle = "#22c55e";
+      // Top strip
+      ctx.fillStyle = isL2 ? "#f59e0b" : "#22c55e";
       drawRoundedRect(p.x, p.y, p.w, 10, 5);
       ctx.fill();
 
-      ctx.fillStyle = "#4ade80";
+      ctx.fillStyle = isL2 ? "#fde68a" : "#4ade80";
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 3);
 
       // Outline
