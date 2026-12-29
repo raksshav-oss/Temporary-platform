@@ -380,6 +380,8 @@
 
   // Phase 2: Temporary platform state
   let tempPlatforms = [];
+  const LEVEL_PLAT_LIMITS = { 1: 12, 2: 14, 3: 16 };
+  let levelPlatsRemaining = LEVEL_PLAT_LIMITS[1];
   let tempCharges = MAX_TEMP_CHARGES;
   let lastRenderedCharges = -1;
   let nextTempPlatId = 1;
@@ -791,6 +793,7 @@
     floatingTexts = [];
     tempPlatforms = [];
     tempCharges = MAX_TEMP_CHARGES;
+    levelPlatsRemaining = LEVEL_PLAT_LIMITS[currentLevel] || 12;
     platFeedbackTimer = 0;
     platFeedbackKind = "";
     if (platsPillEl) platsPillEl.classList.remove("empty", "refilled");
@@ -1041,7 +1044,7 @@
       timerPillEl.classList.toggle("low-time", timeRemaining <= 20 && timeRemaining > 10);
       timerPillEl.classList.toggle("critical-time", timeRemaining <= 10);
     }
-    if (platsValueEl) platsValueEl.textContent = `${tempCharges}/${MAX_TEMP_CHARGES}`;
+    if (platsValueEl) platsValueEl.textContent = `${tempCharges}/${MAX_TEMP_CHARGES} (${levelPlatsRemaining})`;
     renderPlatPips();
     const progress = Math.max(
       0,
@@ -1217,8 +1220,8 @@
       }
     }
 
-    const valid = tempCharges > 0 && isTempPlatformSpotValid(x, y);
-    return { x, y, w: TEMP_PLAT_W, h: TEMP_PLAT_H, valid, hasCharge: tempCharges > 0 };
+    const valid = tempCharges > 0 && levelPlatsRemaining > 0 && isTempPlatformSpotValid(x, y);
+    return { x, y, w: TEMP_PLAT_W, h: TEMP_PLAT_H, valid, hasCharge: tempCharges > 0 && levelPlatsRemaining > 0 };
   }
 
   function findSuitableAutoPos() {
@@ -1276,6 +1279,7 @@
     };
     tempPlatforms.push(plat);
     tempCharges -= 1;
+    levelPlatsRemaining = Math.max(0, levelPlatsRemaining - 1);
     timerStarted = true;
     sfxPlatSpawn();
 
@@ -1294,9 +1298,12 @@
 
   function tryCreateTempPlatformAt(worldX, worldY) {
     if (gameState !== "playing") return false;
-    if (tempCharges <= 0) {
+    if (tempCharges <= 0 || levelPlatsRemaining <= 0) {
       sfxPlatEmpty();
       flashPlatPill("empty");
+      if (levelPlatsRemaining <= 0) {
+        spawnFloatingText(player.x + player.w / 2, player.y - 22, "Platform limit reached!", "#fca5a5");
+      }
       return false;
     }
 
@@ -1335,9 +1342,12 @@
 
   function tryCreateAutoTempPlatform() {
     if (gameState !== "playing") return false;
-    if (tempCharges <= 0) {
+    if (tempCharges <= 0 || levelPlatsRemaining <= 0) {
       sfxPlatEmpty();
       flashPlatPill("empty");
+      if (levelPlatsRemaining <= 0) {
+        spawnFloatingText(player.x + player.w / 2, player.y - 22, "Platform limit reached!", "#fca5a5");
+      }
       return false;
     }
     const pos = findSuitableAutoPos();
