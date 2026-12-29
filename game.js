@@ -612,12 +612,155 @@
   }
 
   function buildLevel3() {
-    // High-altitude challenge level unlocked after completing Level 2
-    const lvl = buildLevel2();
-    // Slightly faster enemies and an extra elevated target
-    lvl.hazards = lvl.hazards.map((h) => ({ ...h, vx: Math.round(h.vx * 1.18) }));
-    lvl.targets.push({ x: 3985, y: 245, r: 16, collected: false });
-    return lvl;
+    // Fresh high-altitude Arctic / Aurora course unlocked after Level 2
+    const grounds = [
+      { x: 0, y: GROUND_Y, w: 460, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 1: 460 -> 800 (340px - requires temp + moving platform)
+      { x: 800, y: GROUND_Y, w: 400, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 2: 1200 -> 1410 (210px - tight standard/edge jump)
+      { x: 1410, y: GROUND_Y, w: 460, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 3: 1870 -> 2230 (360px - wide chasm requiring temp/moving platforms)
+      { x: 2230, y: GROUND_Y, w: 480, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 4: 2710 -> 3070 (360px - wide chasm with vertical lift)
+      { x: 3070, y: GROUND_Y, w: 450, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+      // Gap 5: 3520 -> 3900 (380px - ultimate final chasm!)
+      { x: 3900, y: GROUND_Y, w: 420, h: VIEW_H - GROUND_Y + 40, kind: "ground" },
+    ];
+
+    const platforms = [
+      { x: 180, y: 360, w: 110, h: 22, kind: "platform" },
+      { x: 325, y: 290, w: 105, h: 22, kind: "platform" },
+      { x: 890, y: 350, w: 115, h: 22, kind: "platform" },
+      { x: 1045, y: 280, w: 115, h: 22, kind: "platform" },
+      { x: 1510, y: 345, w: 120, h: 22, kind: "platform" },
+      { x: 1680, y: 270, w: 130, h: 22, kind: "platform" },
+      { x: 2330, y: 350, w: 120, h: 22, kind: "platform" },
+      { x: 2515, y: 275, w: 135, h: 22, kind: "platform" },
+      { x: 3175, y: 345, w: 120, h: 22, kind: "platform" },
+      { x: 3345, y: 270, w: 125, h: 22, kind: "platform" },
+      { x: 3955, y: 350, w: 105, h: 22, kind: "platform" },
+    ];
+
+    const movingPlatforms = [
+      {
+        x: 560, y: 335, w: 98, h: 20,
+        startX: 520, startY: 335, endX: 675, endY: 335,
+        speed: 112, t: 0, dir: 1, dx: 0, dy: 0,
+      },
+      {
+        x: 1255, y: 330, w: 98, h: 20,
+        startX: 1255, startY: 245, endX: 1255, endY: 375,
+        speed: 108, t: 0.4, dir: -1, dx: 0, dy: 0,
+      },
+      {
+        x: 1990, y: 320, w: 100, h: 20,
+        startX: 1935, startY: 320, endX: 2105, endY: 320,
+        speed: 120, t: 0.2, dir: 1, dx: 0, dy: 0,
+      },
+      {
+        x: 2835, y: 325, w: 100, h: 20,
+        startX: 2835, startY: 235, endX: 2835, endY: 375,
+        speed: 115, t: 0.6, dir: 1, dx: 0, dy: 0,
+      },
+      {
+        x: 3645, y: 315, w: 98, h: 20,
+        startX: 3585, startY: 315, endX: 3770, endY: 315,
+        speed: 125, t: 0.1, dir: 1, dx: 0, dy: 0,
+      },
+    ];
+
+    const blocks = [
+      { x: 390, y: GROUND_Y - 62, w: 44, h: 62, kind: "crate" },
+      { x: 1130, y: GROUND_Y - 52, w: 44, h: 52, kind: "crate" },
+      { x: 1795, y: GROUND_Y - 72, w: 48, h: 72, kind: "crate" },
+      { x: 2630, y: GROUND_Y - 68, w: 46, h: 68, kind: "crate" },
+      { x: 3440, y: GROUND_Y - 76, w: 48, h: 76, kind: "crate" },
+    ];
+
+    const spikes = [
+      { x: 845, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 1455, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 1640, y: GROUND_Y - 26, w: 88, h: 26 },
+      { x: 2295, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 3125, y: GROUND_Y - 26, w: 66, h: 26 },
+      { x: 4005, y: GROUND_Y - 26, w: 44, h: 26 },
+    ];
+
+    const hazards = [
+      { x: 910, y: GROUND_Y - 30, w: 32, h: 30, minX: 910, maxX: 1090, vx: 110 },
+      { x: 1055, y: 280 - 28, w: 30, h: 28, minX: 1050, maxX: 1125, vx: 98 },
+      { x: 1525, y: GROUND_Y - 30, w: 32, h: 30, minX: 1520, maxX: 1605, vx: 114 },
+      { x: 1695, y: 270 - 28, w: 30, h: 28, minX: 1685, maxX: 1775, vx: 118 },
+      { x: 2410, y: GROUND_Y - 30, w: 32, h: 30, minX: 2370, maxX: 2595, vx: 128 },
+      { x: 3260, y: GROUND_Y - 30, w: 32, h: 30, minX: 3200, maxX: 3400, vx: 132 },
+    ];
+
+    const coinCoords = [
+      [220, 320], [260, 320], [375, 250],
+      [615, 290], [670, 270],
+      [945, 310], [1100, 240],
+      [1305, 320],
+      [1570, 305], [1740, 228],
+      [2040, 275], [2100, 255],
+      [2390, 310], [2580, 232],
+      [2885, 275], [2950, 255],
+      [3235, 305], [3405, 226],
+      [3695, 270], [3760, 250],
+      [4005, 310],
+    ];
+
+    const coins = coinCoords.map(([x, y], index) => ({
+      x, y, r: 12, collected: false, phase: index * 0.45,
+    }));
+
+    const bonusItems = [
+      { x: 375, y: 205, r: 14, collected: false },
+      { x: 1100, y: 185, r: 14, collected: false },
+      { x: 2580, y: 175, r: 14, collected: false },
+      { x: 3405, y: 175, r: 14, collected: false },
+    ];
+
+    const targets = [
+      { x: 375, y: 215, r: 16, collected: false },
+      { x: 1100, y: 195, r: 16, collected: false },
+      { x: 1740, y: 180, r: 16, collected: false },
+      { x: 2580, y: 185, r: 16, collected: false },
+      { x: 3995, y: 245, r: 16, collected: false },
+    ];
+
+    const finishFlag = {
+      x: 4145,
+      baseY: GROUND_Y,
+      poleH: 150,
+      triggerW: 44,
+      triggerH: 155,
+    };
+
+    const clouds = [
+      { x: 90, y: 74, s: 1.0 }, { x: 410, y: 112, s: 0.78 },
+      { x: 740, y: 68, s: 1.1 }, { x: 1100, y: 102, s: 0.85 },
+      { x: 1490, y: 78, s: 0.95 }, { x: 1880, y: 114, s: 0.88 },
+    ];
+    const hills = [
+      { x: -60, w: 380, h: 195, color: "#0f766e" },
+      { x: 280, w: 430, h: 225, color: "#115e59" },
+      { x: 690, w: 360, h: 175, color: "#0f766e" },
+      { x: 1040, w: 450, h: 235, color: "#115e59" },
+      { x: 1470, w: 390, h: 185, color: "#0f766e" },
+    ];
+    const bushes = [
+      { x: 110, y: GROUND_Y, r: 22 },
+      { x: 830, y: GROUND_Y, r: 20 },
+      { x: 1440, y: GROUND_Y, r: 24 },
+      { x: 2265, y: GROUND_Y, r: 22 },
+      { x: 3100, y: GROUND_Y, r: 20 },
+      { x: 3930, y: GROUND_Y, r: 24 },
+    ];
+
+    return {
+      solids: [...grounds, ...platforms, ...blocks],
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
+    };
   }
 
   function resetGame(targetLevel = currentLevel) {
@@ -1699,8 +1842,14 @@
   // ---------------------------------------------------------------------------
   function drawSkyAndBackground() {
     const isL2 = currentLevel === 2;
+    const isL3 = currentLevel === 3;
     const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    if (isL2) {
+    if (isL3) {
+      sky.addColorStop(0, "#020617");
+      sky.addColorStop(0.45, "#0f172a");
+      sky.addColorStop(0.78, "#0e7490");
+      sky.addColorStop(1, "#14b8a6");
+    } else if (isL2) {
       sky.addColorStop(0, "#1e1b4b");
       sky.addColorStop(0.45, "#6b21a8");
       sky.addColorStop(0.78, "#db2777");
@@ -1713,11 +1862,15 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // Sun / Sunset disc
-    const sunX = (isL2 ? 720 : 815) - cameraX * 0.03;
-    const sunY = isL2 ? 170 : 92;
-    const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, isL2 ? 120 : 85);
-    if (isL2) {
+    // Sun / Sunset disc / Full moon
+    const sunX = (isL3 ? 780 : isL2 ? 720 : 815) - cameraX * 0.03;
+    const sunY = isL3 ? 98 : isL2 ? 170 : 92;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, isL2 ? 120 : 95);
+    if (isL3) {
+      sunGlow.addColorStop(0, "rgba(224, 242, 254, 0.95)");
+      sunGlow.addColorStop(0.45, "rgba(45, 212, 191, 0.35)");
+      sunGlow.addColorStop(1, "rgba(45, 212, 191, 0)");
+    } else if (isL2) {
       sunGlow.addColorStop(0, "rgba(254, 215, 170, 0.95)");
       sunGlow.addColorStop(0.45, "rgba(251, 146, 60, 0.4)");
       sunGlow.addColorStop(1, "rgba(251, 146, 60, 0)");
@@ -1728,16 +1881,16 @@
     }
     ctx.fillStyle = sunGlow;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, isL2 ? 120 : 85, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, isL2 ? 120 : 95, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = isL2 ? "#fed7aa" : "#fef08a";
+    ctx.fillStyle = isL3 ? "#e0f2fe" : isL2 ? "#fed7aa" : "#fef08a";
     ctx.beginPath();
     ctx.arc(sunX, sunY, isL2 ? 42 : 32, 0, Math.PI * 2);
     ctx.fill();
 
     // Parallax clouds
-    ctx.fillStyle = isL2 ? "rgba(253, 186, 116, 0.35)" : "rgba(255, 255, 255, 0.88)";
+    ctx.fillStyle = isL3 ? "rgba(153, 246, 228, 0.25)" : isL2 ? "rgba(253, 186, 116, 0.35)" : "rgba(255, 255, 255, 0.88)";
     for (const c of level.clouds) {
       const x = ((c.x - cameraX * 0.16 + animTime * 7) % (VIEW_W + 420) + (VIEW_W + 420)) % (VIEW_W + 420) - 180;
       const y = c.y;
