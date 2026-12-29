@@ -934,6 +934,11 @@
       {
         x: 2845, y: 255, w: 28, h: 28,
         pattern: "orbit", baseX: 2845, baseY: 255, radiusX: 48, radiusY: 36, freq: 2.8, phase: "active",
+      },
+      // Final Sentinel Boss guarding the approach to the finish flag
+      {
+        x: 4035, y: 310, w: 46, h: 46,
+        pattern: "zigzag", baseX: 4035, baseY: 310, ampX: 65, ampY: 58, freq: 2.4, phase: "active",
       }
     );
     return lvl;
