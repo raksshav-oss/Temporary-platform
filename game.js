@@ -341,6 +341,17 @@
       { x: 3420, y: 215, r: 14, collected: false },
     ];
 
+    const dynamicObstacles = [
+      {
+        x: 1120, y: GROUND_Y - 38, w: 38, h: 38,
+        pattern: "blink", cycle: 3.4, timer: 0, phase: "hidden",
+      },
+      {
+        x: 2005, y: 295, w: 30, h: 30,
+        pattern: "bob", baseY: 295, amp: 48, freq: 2.6, phase: "active",
+      },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
       grounds,
@@ -349,6 +360,7 @@
       blocks,
       spikes,
       hazards,
+      dynamicObstacles,
       coins,
       bonusItems,
       finishFlag,
@@ -607,9 +619,24 @@
       { x: 3245, y: 245, r: 14, collected: false },
     ];
 
+    const dynamicObstacles = [
+      {
+        x: 1020, y: GROUND_Y - 40, w: 40, h: 40,
+        pattern: "blink", cycle: 3.0, timer: 0.4, phase: "hidden",
+      },
+      {
+        x: 1620, y: 270, w: 30, h: 30,
+        pattern: "bob", baseY: 270, amp: 58, freq: 3.1, phase: "active",
+      },
+      {
+        x: 2510, y: 315, w: 34, h: 24,
+        pattern: "sweep", baseX: 2510, amp: 85, freq: 2.4, phase: "active",
+      },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, dynamicObstacles, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
     };
   }
 
@@ -759,9 +786,28 @@
       { x: 3930, y: GROUND_Y, r: 24 },
     ];
 
+    const dynamicObstacles = [
+      {
+        x: 980, y: GROUND_Y - 42, w: 42, h: 42,
+        pattern: "blink", cycle: 2.7, timer: 0.2, phase: "hidden",
+      },
+      {
+        x: 1580, y: 255, w: 30, h: 30,
+        pattern: "bob", baseY: 255, amp: 64, freq: 3.5, phase: "active",
+      },
+      {
+        x: 2420, y: 300, w: 36, h: 24,
+        pattern: "sweep", baseX: 2420, amp: 95, freq: 2.9, phase: "active",
+      },
+      {
+        x: 3250, y: GROUND_Y - 42, w: 42, h: 42,
+        pattern: "blink", cycle: 2.6, timer: 1.2, phase: "hidden",
+      },
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, dynamicObstacles, coins, bonusItems, targets, finishFlag, clouds, hills, bushes,
     };
   }
 
@@ -1499,6 +1545,29 @@
       mp.dy = mp.y - prevY;
     }
 
+    // Update dynamic obstacles (blink with warning, vertical bob, horizontal sweep)
+    if (level.dynamicObstacles) {
+      for (const obs of level.dynamicObstacles) {
+        if (obs.pattern === "blink") {
+          obs.timer = (obs.timer + dt) % obs.cycle;
+          const frac = obs.timer / obs.cycle;
+          if (frac < 0.38) {
+            obs.phase = "hidden";
+          } else if (frac < 0.62) {
+            obs.phase = "warning";
+          } else {
+            obs.phase = "active";
+          }
+        } else if (obs.pattern === "bob") {
+          obs.y = obs.baseY + Math.sin(animTime * obs.freq) * obs.amp;
+          obs.phase = "active";
+        } else if (obs.pattern === "sweep") {
+          obs.x = obs.baseX + Math.sin(animTime * obs.freq) * obs.amp;
+          obs.phase = "active";
+        }
+      }
+    }
+
     // Update patrolling hazard blocks
     for (const h of level.hazards) {
       h.x += h.vx * dt;
@@ -1726,6 +1795,18 @@
       if (rectsOverlap(pHit, sHit)) {
         triggerLoss("You hit a spike obstacle. Watch for red hazards!");
         return;
+      }
+    }
+
+    // Check dynamic obstacle collisions (only active obstacles can hurt the player)
+    if (level.dynamicObstacles) {
+      for (const obs of level.dynamicObstacles) {
+        if (obs.phase !== "active") continue;
+        const oHit = { x: obs.x + 4, y: obs.y + 4, w: obs.w - 8, h: obs.h - 6 };
+        if (rectsOverlap(pHit, oHit)) {
+          triggerLoss("You hit a dynamic obstacle. Watch for the warning signals!");
+          return;
+        }
       }
     }
 
@@ -2285,6 +2366,52 @@
     ctx.restore();
   }
 
+  function drawDynamicObstacles() {
+    if (!level.dynamicObstacles) return;
+    for (const obs of level.dynamicObstacles) {
+      if (obs.x + obs.w < cameraX - 50 || obs.x > cameraX + VIEW_W + 50) continue;
+      if (obs.phase === "hidden") continue;
+
+      ctx.save();
+      if (obs.phase === "warning") {
+        const pulse = 0.45 + 0.55 * Math.abs(Math.sin(animTime * 16));
+        ctx.fillStyle = `rgba(251, 146, 60, ${0.14 + pulse * 0.16})`;
+        ctx.strokeStyle = `rgba(245, 158, 11, ${0.65 + pulse * 0.35})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        drawRoundedRect(obs.x, obs.y, obs.w, obs.h, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Warning exclamation mark
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.7 + pulse * 0.3})`;
+        ctx.font = "900 20px Inter, Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", obs.x + obs.w / 2, obs.y + obs.h / 2 + 1);
+      } else {
+        // Active obstacle body
+        const isDrone = obs.pattern === "bob" || obs.pattern === "sweep";
+        ctx.fillStyle = isDrone ? "#9333ea" : "#e11d48";
+        drawRoundedRect(obs.x, obs.y, obs.w, obs.h, 7);
+        ctx.fill();
+
+        ctx.strokeStyle = isDrone ? "#581c87" : "#881337";
+        ctx.lineWidth = 2.5;
+        drawRoundedRect(obs.x, obs.y, obs.w, obs.h, 7);
+        ctx.stroke();
+
+        // Inner hazard core
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(obs.x + obs.w / 2, obs.y + obs.h / 2, Math.min(obs.w, obs.h) * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawSpikesAndHazards() {
     // Static spike strips
     for (const s of level.spikes) {
@@ -2675,6 +2802,7 @@
     drawTempPlatformPreview();
     drawTempPlatforms();
     drawSpikesAndHazards();
+    drawDynamicObstacles();
     drawCoins();
     drawBonusItems();
     drawTargets();
