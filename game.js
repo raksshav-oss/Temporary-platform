@@ -10,6 +10,8 @@
   const levelValueEl = document.getElementById("levelValue");
   const scoreValueEl = document.getElementById("scoreValue");
   const coinsValueEl = document.getElementById("coinsValue");
+  const targetsPillEl = document.getElementById("targetsPill");
+  const targetsValueEl = document.getElementById("targetsValue");
   const timerPillEl = document.getElementById("timerPill");
   const timerValueEl = document.getElementById("timerValue");
   const platsPillEl = document.getElementById("platsPill");
@@ -348,6 +350,8 @@
   let cameraX = 0;
   let score = 0;
   let coinsCollected = 0;
+  let targetsCollected = 0;
+  let targetReminderTimer = 0;
   let timeRemaining = TIME_LIMIT_SECONDS;
   let awardedChallenges = new Set();
   let timerStarted = false;
@@ -563,9 +567,16 @@
       },
     ];
 
+    const targets = [
+      { x: 415, y: 210, r: 16, collected: false },   // above early elevated ledge (temp plat helps)
+      { x: 1140, y: 205, r: 16, collected: false },  // high above patrolling ledge
+      { x: 2640, y: 190, r: 16, collected: false },  // high sky spot after Gap 3
+      { x: 3430, y: 195, r: 16, collected: false },  // high spot before final chasm
+    ];
+
     return {
       solids: [...grounds, ...platforms, ...blocks],
-      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, finishFlag, clouds, hills, bushes,
+      grounds, platforms, movingPlatforms, blocks, spikes, hazards, coins, targets, finishFlag, clouds, hills, bushes,
     };
   }
 
@@ -576,6 +587,8 @@
     cameraX = 0;
     score = 0;
     coinsCollected = 0;
+    targetsCollected = 0;
+    targetReminderTimer = 0;
     timeRemaining = currentLevel === 2 ? LEVEL_2_TIME_LIMIT : TIME_LIMIT_SECONDS;
     awardedChallenges = new Set();
     timerStarted = false;
@@ -818,6 +831,11 @@
     if (levelValueEl) levelValueEl.textContent = String(currentLevel);
     scoreValueEl.textContent = String(score);
     coinsValueEl.textContent = `${coinsCollected}/${level.coins.length}`;
+    if (targetsPillEl && targetsValueEl) {
+      const totalTargets = level.targets ? level.targets.length : 0;
+      targetsPillEl.classList.toggle("hidden", totalTargets === 0);
+      targetsValueEl.textContent = `${targetsCollected}/${totalTargets}`;
+    }
     timerValueEl.textContent = formatTime(Math.max(0, timeRemaining));
     if (timerPillEl) {
       timerPillEl.classList.toggle("low-time", timeRemaining <= 20 && timeRemaining > 10);
@@ -1529,7 +1547,27 @@
       }
     }
 
-    // Check finish flag
+    // Collect Level 2 targets (required to unlock finish flag)
+    if (targetReminderTimer > 0) targetReminderTimer = Math.max(0, targetReminderTimer - dt);
+    if (level.targets) {
+      for (const tg of level.targets) {
+        if (tg.collected) continue;
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+        const dx = cx - tg.x;
+        const dy = cy - tg.y;
+        if (dx * dx + dy * dy <= (tg.r + 22) * (tg.r + 22)) {
+          tg.collected = true;
+          targetsCollected += 1;
+          score += 200;
+          sfxWin();
+          spawnParticles(tg.x, tg.y, 18, ["#38bdf8", "#f0abfc", "#fde047", "#4ade80"], 180, 0.55, 220);
+          spawnFloatingText(tg.x, tg.y - 20, "+200 TARGET", "#f0abfc");
+        }
+      }
+    }
+
+    // Check finish flag (requires all targets on Level 2)
     const flagHit = {
       x: level.finishFlag.x - 10,
       y: level.finishFlag.baseY - level.finishFlag.poleH,
@@ -1537,8 +1575,18 @@
       h: level.finishFlag.triggerH,
     };
     if (rectsOverlap(player, flagHit)) {
-      triggerWin();
-      return;
+      const totalTargets = level.targets ? level.targets.length : 0;
+      if (targetsCollected < totalTargets) {
+        if (targetReminderTimer <= 0) {
+          const left = totalTargets - targetsCollected;
+          spawnFloatingText(player.x + player.w / 2, player.y - 28, `Need ${left} more target${left > 1 ? "s" : ""}!`, "#fca5a5");
+          sfxPlatEmpty();
+          targetReminderTimer = 1.4;
+        }
+      } else {
+        triggerWin();
+        return;
+      }
     }
 
     // Smooth camera follow with slight look-ahead
@@ -2052,6 +2100,52 @@
     }
   }
 
+  function drawTargets() {
+    if (!level.targets) return;
+    for (const tg of level.targets) {
+      if (tg.collected) continue;
+      if (tg.x < cameraX - 60 || tg.x > cameraX + VIEW_W + 60) continue;
+
+      const bob = Math.sin(animTime * 3.8 + tg.x * 0.01) * 5;
+      const pulse = 0.65 + 0.35 * Math.sin(animTime * 5.2 + tg.x * 0.02);
+
+      ctx.save();
+      ctx.translate(tg.x, tg.y + bob);
+
+      // Vertical beacon beam
+      ctx.fillStyle = `rgba(240, 171, 252, ${0.12 + pulse * 0.1})`;
+      ctx.fillRect(-6, -120, 12, 120);
+
+      // Outer pulsing ring
+      ctx.strokeStyle = `rgba(240, 171, 252, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, tg.r + 5 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crystal diamond core
+      ctx.fillStyle = "#e879f9";
+      ctx.beginPath();
+      ctx.moveTo(0, -tg.r);
+      ctx.lineTo(tg.r * 0.85, 0);
+      ctx.lineTo(0, tg.r);
+      ctx.lineTo(-tg.r * 0.85, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#fdf4ff";
+      ctx.beginPath();
+      ctx.moveTo(0, -tg.r * 0.52);
+      ctx.lineTo(tg.r * 0.42, 0);
+      ctx.lineTo(0, tg.r * 0.52);
+      ctx.lineTo(-tg.r * 0.42, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function drawCoins() {
     for (const c of level.coins) {
       if (c.collected) continue;
@@ -2292,6 +2386,7 @@
     drawTempPlatforms();
     drawSpikesAndHazards();
     drawCoins();
+    drawTargets();
     drawFinishFlag();
     drawPlayer();
     drawParticlesAndTexts();
