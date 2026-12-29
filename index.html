@@ -22,6 +22,11 @@
           <span class="stat-label">Time</span>
           <span class="stat-value" id="timerValue">00:00.0</span>
         </div>
+        <div class="stat-pill stat-pill-plats" id="platsPill" aria-live="polite" title="Temporary platforms (refill on permanent ground)">
+          <span class="stat-label">Plats</span>
+          <span class="plat-pips" id="platPips" aria-hidden="true"></span>
+          <span class="stat-value" id="platsValue">3/3</span>
+        </div>
       </div>
 
       <div class="hud-actions">
@@ -73,6 +78,9 @@
         <kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> <span>Jump</span>
       </div>
       <div class="hint-group">
+        <kbd>E</kbd> / <kbd>Shift</kbd> / <kbd>Click</kbd> <span>Temp Platform</span>
+      </div>
+      <div class="hint-group">
         <kbd>R</kbd> <span>Restart</span>
       </div>
       <div class="hint-group progress-hint">
@@ -89,7 +97,10 @@
         <button id="touchLeft" class="touch-btn" type="button" aria-label="Move left">◀</button>
         <button id="touchRight" class="touch-btn" type="button" aria-label="Move right">▶</button>
       </div>
-      <button id="touchJump" class="touch-btn touch-jump" type="button" aria-label="Jump">Jump</button>
+      <div class="touch-cluster">
+        <button id="touchPlat" class="touch-btn touch-plat" type="button" aria-label="Create temporary platform">Plat</button>
+        <button id="touchJump" class="touch-btn touch-jump" type="button" aria-label="Jump">Jump</button>
+      </div>
     </div>
   </div>
 

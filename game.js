@@ -10,6 +10,9 @@
   const scoreValueEl = document.getElementById("scoreValue");
   const coinsValueEl = document.getElementById("coinsValue");
   const timerValueEl = document.getElementById("timerValue");
+  const platsPillEl = document.getElementById("platsPill");
+  const platPipsEl = document.getElementById("platPips");
+  const platsValueEl = document.getElementById("platsValue");
   const progressFillEl = document.getElementById("progressFill");
   const restartBtn = document.getElementById("restartBtn");
   const muteBtn = document.getElementById("muteBtn");
@@ -25,6 +28,7 @@
 
   const touchLeftBtn = document.getElementById("touchLeft");
   const touchRightBtn = document.getElementById("touchRight");
+  const touchPlatBtn = document.getElementById("touchPlat");
   const touchJumpBtn = document.getElementById("touchJump");
 
   // ---------------------------------------------------------------------------
@@ -51,6 +55,15 @@
   const FINISH_BONUS = 500;
   const COIN_SCORE = 100;
   const PAR_TIME_SECONDS = 45;
+
+  // Temporary platform constants (Phase 2)
+  const TEMP_PLAT_W = 104;
+  const TEMP_PLAT_H = 18;
+  const MAX_TEMP_CHARGES = 3;
+  const TEMP_PLAT_REACH = 240; // max distance from player center for click placement
+  const TEMP_PLAT_SPAWN_TIME = 0.18;
+  const TEMP_PLAT_HOLD_TIME = 0.62; // grace duration while standing on a used platform
+  const TEMP_PLAT_VANISH_TIME = 0.22;
 
   // ---------------------------------------------------------------------------
   // Lightweight Procedural Web Audio SFX
@@ -108,6 +121,27 @@
     notes.forEach((n, i) => {
       playTone({ freqStart: n, freqEnd: n, duration: 0.22, type: "triangle", volume: 0.14, delay: i * 0.09 });
     });
+  }
+
+  function sfxPlatSpawn() {
+    ensureAudio();
+    playTone({ freqStart: 420, freqEnd: 880, duration: 0.11, type: "sine", volume: 0.11 });
+    playTone({ freqStart: 640, freqEnd: 1080, duration: 0.09, type: "triangle", volume: 0.06, delay: 0.03 });
+  }
+
+  function sfxPlatTrigger() {
+    ensureAudio();
+    playTone({ freqStart: 700, freqEnd: 460, duration: 0.09, type: "triangle", volume: 0.08 });
+  }
+
+  function sfxPlatVanish() {
+    ensureAudio();
+    playTone({ freqStart: 560, freqEnd: 190, duration: 0.15, type: "sine", volume: 0.1 });
+  }
+
+  function sfxPlatEmpty() {
+    ensureAudio();
+    playTone({ freqStart: 190, freqEnd: 140, duration: 0.1, type: "square", volume: 0.06 });
   }
 
   // ---------------------------------------------------------------------------
@@ -197,6 +231,11 @@
       [2605, 236], [2645, 236], [2685, 236],
       [2905, 360], // arc above Gap 4
       [3100, 322], [3140, 322],
+      // Optional high sky bonus coins (reward temporary platform placement)
+      [585, 205], [625, 205],
+      [1315, 200], [1355, 200],
+      [2020, 195],
+      [2795, 195],
     ];
 
     const coins = coinCoords.map(([x, y], index) => ({
@@ -281,6 +320,20 @@
   let floatingTexts = [];
   let shakeTimer = 0;
 
+  // Phase 2: Temporary platform state
+  let tempPlatforms = [];
+  let tempCharges = MAX_TEMP_CHARGES;
+  let lastRenderedCharges = -1;
+  let nextTempPlatId = 1;
+  let platFeedbackTimer = 0;
+  let platFeedbackKind = ""; // "empty" | "refilled"
+
+  const pointer = {
+    active: false,
+    canvasX: 0,
+    canvasY: 0,
+  };
+
   const input = {
     left: false,
     right: false,
@@ -298,11 +351,41 @@
       vy: 0,
       facing: 1,
       grounded: false,
+      standingOnTemp: false,
       coyoteTimer: 0,
       runCycle: 0,
       squashX: 1,
       squashY: 1,
     };
+  }
+
+  function renderPlatPips(force = false) {
+    if (!platPipsEl) return;
+    if (!force && lastRenderedCharges === tempCharges && platPipsEl.children.length === MAX_TEMP_CHARGES) {
+      return;
+    }
+    lastRenderedCharges = tempCharges;
+    if (platPipsEl.children.length !== MAX_TEMP_CHARGES) {
+      platPipsEl.innerHTML = "";
+      for (let i = 0; i < MAX_TEMP_CHARGES; i++) {
+        const pip = document.createElement("span");
+        pip.className = "plat-pip";
+        platPipsEl.appendChild(pip);
+      }
+    }
+    for (let i = 0; i < MAX_TEMP_CHARGES; i++) {
+      platPipsEl.children[i].classList.toggle("ready", i < tempCharges);
+    }
+  }
+
+  function flashPlatPill(kind) {
+    platFeedbackKind = kind;
+    platFeedbackTimer = kind === "empty" ? 0.3 : 0.45;
+    if (!platsPillEl) return;
+    platsPillEl.classList.remove("empty", "refilled");
+    // Force reflow so rapid presses re-trigger the animation
+    void platsPillEl.offsetWidth;
+    platsPillEl.classList.add(kind);
   }
 
   function resetGame() {
@@ -316,10 +399,16 @@
     gameState = "playing";
     particles = [];
     floatingTexts = [];
+    tempPlatforms = [];
+    tempCharges = MAX_TEMP_CHARGES;
+    platFeedbackTimer = 0;
+    platFeedbackKind = "";
+    if (platsPillEl) platsPillEl.classList.remove("empty", "refilled");
     shakeTimer = 0;
     input.jumpBuffer = 0;
 
     overlayEl.classList.add("hidden");
+    renderPlatPips(true);
     updateHud();
   }
 
@@ -375,6 +464,13 @@
     }
     if ((code === "Space" || code === "ArrowUp" || code === "KeyW") && !e.repeat) {
       triggerJumpPress();
+    }
+    if (
+      (code === "KeyE" || code === "KeyF" || code === "ShiftLeft" || code === "ShiftRight") &&
+      !e.repeat
+    ) {
+      e.preventDefault();
+      tryCreateAutoTempPlatform();
     }
   });
 
@@ -432,6 +528,46 @@
     }
   );
   bindTouchButton(touchJumpBtn, triggerJumpPress, triggerJumpRelease);
+  bindTouchButton(
+    touchPlatBtn,
+    () => {
+      tryCreateAutoTempPlatform();
+    },
+    () => {}
+  );
+
+  function clientToCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) * (VIEW_W / rect.width),
+      y: (clientY - rect.top) * (VIEW_H / rect.height),
+    };
+  }
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    const pt = clientToCanvasCoords(e.clientX, e.clientY);
+    pointer.active = true;
+    pointer.canvasX = pt.x;
+    pointer.canvasY = pt.y;
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    pointer.active = false;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    ensureAudio();
+    if (gameState !== "playing") return;
+    const pt = clientToCanvasCoords(e.clientX, e.clientY);
+    pointer.active = e.pointerType !== "touch";
+    pointer.canvasX = pt.x;
+    pointer.canvasY = pt.y;
+    const worldX = pt.x + cameraX;
+    const worldY = pt.y;
+    tryCreateTempPlatformAt(worldX, worldY);
+  });
 
   restartBtn.addEventListener("click", resetGame);
   overlayRestartBtn.addEventListener("click", resetGame);
@@ -490,6 +626,8 @@
     scoreValueEl.textContent = String(score);
     coinsValueEl.textContent = `${coinsCollected}/${level.coins.length}`;
     timerValueEl.textContent = formatTime(elapsedTime);
+    if (platsValueEl) platsValueEl.textContent = `${tempCharges}/${MAX_TEMP_CHARGES}`;
+    renderPlatPips();
     const progress = Math.max(
       0,
       Math.min(1, (player.x - 70) / (level.finishFlag.x - 70))
@@ -569,6 +707,242 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Temporary Platforms (Phase 2: Smooth Creation & Single-Use Disappearance)
+  // ---------------------------------------------------------------------------
+  function isTempPlatformSpotValid(x, y) {
+    const pad = 2;
+    if (x < 10 || x + TEMP_PLAT_W > WORLD_W - 10) return false;
+    if (y < 54 || y + TEMP_PLAT_H > GROUND_Y + 46) return false;
+
+    const testRect = {
+      x: x - pad,
+      y: y - pad,
+      w: TEMP_PLAT_W + pad * 2,
+      h: TEMP_PLAT_H + pad * 2,
+    };
+
+    for (const solid of level.solids) {
+      if (rectsOverlap(testRect, solid)) return false;
+    }
+
+    for (const spike of level.spikes) {
+      if (rectsOverlap(testRect, spike)) return false;
+    }
+
+    for (const tp of tempPlatforms) {
+      if (tp.state === "vanishing") continue;
+      if (rectsOverlap(testRect, tp)) return false;
+    }
+
+    return true;
+  }
+
+  function clampTargetToReach(worldX, worldY) {
+    const pcx = player.x + player.w / 2;
+    const pcy = player.y + player.h / 2;
+    let dx = worldX - pcx;
+    let dy = worldY - pcy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > TEMP_PLAT_REACH) {
+      const scale = TEMP_PLAT_REACH / dist;
+      dx *= scale;
+      dy *= scale;
+    }
+    const x = Math.max(12, Math.min(WORLD_W - TEMP_PLAT_W - 12, pcx + dx - TEMP_PLAT_W / 2));
+    const y = Math.max(56, Math.min(GROUND_Y + 28, pcy + dy - TEMP_PLAT_H / 2));
+    return { x, y };
+  }
+
+  function getPointerPreviewPlacement() {
+    if (!pointer.active || gameState !== "playing") return null;
+    const clamped = clampTargetToReach(pointer.canvasX + cameraX, pointer.canvasY);
+    let { x, y } = clamped;
+
+    // Avoid spawning directly across the player's torso: nudge slightly below feet
+    if (rectsOverlap({ x, y, w: TEMP_PLAT_W, h: TEMP_PLAT_H }, player)) {
+      const underFeetY = player.y + player.h + 4;
+      if (underFeetY <= GROUND_Y + 28) {
+        y = underFeetY;
+      }
+    }
+
+    const valid = tempCharges > 0 && isTempPlatformSpotValid(x, y);
+    return { x, y, w: TEMP_PLAT_W, h: TEMP_PLAT_H, valid, hasCharge: tempCharges > 0 };
+  }
+
+  function findSuitableAutoPos() {
+    const pcx = player.x + player.w / 2;
+    const pBottom = player.y + player.h;
+    const dir = player.facing || 1;
+
+    const candidates = player.grounded
+      ? [
+          // Natural forward stepping stone
+          { x: pcx + dir * 82 - TEMP_PLAT_W / 2, y: pBottom - 70 },
+          { x: pcx + dir * 56 - TEMP_PLAT_W / 2, y: pBottom - 62 },
+          { x: pcx + dir * 108 - TEMP_PLAT_W / 2, y: pBottom - 56 },
+          { x: pcx + dir * 72 - TEMP_PLAT_W / 2, y: pBottom - 92 },
+          // Directly above head (one-way jump-through ledge)
+          { x: pcx - TEMP_PLAT_W / 2, y: pBottom - 96 },
+          // Opposite side fallback
+          { x: pcx - dir * 80 - TEMP_PLAT_W / 2, y: pBottom - 70 },
+        ]
+      : [
+          // Catch yourself directly underneath in midair
+          { x: pcx - TEMP_PLAT_W / 2, y: pBottom + 4 },
+          { x: pcx + dir * 24 - TEMP_PLAT_W / 2, y: pBottom + 4 },
+          { x: pcx - dir * 24 - TEMP_PLAT_W / 2, y: pBottom + 4 },
+          { x: pcx - TEMP_PLAT_W / 2, y: pBottom + 18 },
+          { x: pcx + dir * 64 - TEMP_PLAT_W / 2, y: pBottom - 26 },
+          { x: pcx - TEMP_PLAT_W / 2, y: pBottom - 44 },
+        ];
+
+    for (const c of candidates) {
+      const x = Math.max(12, Math.min(WORLD_W - TEMP_PLAT_W - 12, c.x));
+      const y = Math.max(56, Math.min(GROUND_Y + 28, c.y));
+      if (isTempPlatformSpotValid(x, y)) {
+        return { x, y };
+      }
+    }
+    return null;
+  }
+
+  function spawnTempPlatform(x, y) {
+    const plat = {
+      id: nextTempPlatId++,
+      x,
+      y,
+      w: TEMP_PLAT_W,
+      h: TEMP_PLAT_H,
+      state: "ready", // "ready" | "triggered" | "vanishing"
+      spawnAge: 0,
+      triggerTimer: TEMP_PLAT_HOLD_TIME,
+      vanishTimer: TEMP_PLAT_VANISH_TIME,
+      playerOn: false,
+      wasPlayerOn: false,
+      flash: 1,
+    };
+    tempPlatforms.push(plat);
+    tempCharges -= 1;
+    timerStarted = true;
+    sfxPlatSpawn();
+
+    spawnParticles(
+      x + TEMP_PLAT_W / 2,
+      y + TEMP_PLAT_H / 2,
+      14,
+      ["#38bdf8", "#bae6fd", "#e0f2fe", "#7dd3fc"],
+      140,
+      0.38,
+      140
+    );
+    updateHud();
+    return true;
+  }
+
+  function tryCreateTempPlatformAt(worldX, worldY) {
+    if (gameState !== "playing") return false;
+    if (tempCharges <= 0) {
+      sfxPlatEmpty();
+      flashPlatPill("empty");
+      return false;
+    }
+
+    const clamped = clampTargetToReach(worldX, worldY);
+    let { x, y } = clamped;
+
+    if (rectsOverlap({ x, y, w: TEMP_PLAT_W, h: TEMP_PLAT_H }, player)) {
+      const underFeetY = player.y + player.h + 4;
+      if (underFeetY <= GROUND_Y + 28) y = underFeetY;
+    }
+
+    if (!isTempPlatformSpotValid(x, y)) {
+      // Gentle nudge search around click point for smoother placement feel
+      const offsets = [
+        [0, -18], [0, 18], [-22, 0], [22, 0], [0, -36], [-34, -18], [34, -18],
+      ];
+      let found = null;
+      for (const [ox, oy] of offsets) {
+        const tx = Math.max(12, Math.min(WORLD_W - TEMP_PLAT_W - 12, x + ox));
+        const ty = Math.max(56, Math.min(GROUND_Y + 28, y + oy));
+        if (isTempPlatformSpotValid(tx, ty)) {
+          found = { x: tx, y: ty };
+          break;
+        }
+      }
+      if (!found) {
+        sfxPlatEmpty();
+        return false;
+      }
+      x = found.x;
+      y = found.y;
+    }
+
+    return spawnTempPlatform(x, y);
+  }
+
+  function tryCreateAutoTempPlatform() {
+    if (gameState !== "playing") return false;
+    if (tempCharges <= 0) {
+      sfxPlatEmpty();
+      flashPlatPill("empty");
+      return false;
+    }
+    const pos = findSuitableAutoPos();
+    if (!pos) {
+      sfxPlatEmpty();
+      return false;
+    }
+    return spawnTempPlatform(pos.x, pos.y);
+  }
+
+  function startTempPlatformVanish(tp) {
+    if (tp.state === "vanishing") return;
+    tp.state = "vanishing";
+    tp.vanishTimer = TEMP_PLAT_VANISH_TIME;
+    tp.playerOn = false;
+    sfxPlatVanish();
+    spawnParticles(
+      tp.x + tp.w / 2,
+      tp.y + tp.h / 2,
+      18,
+      ["#38bdf8", "#fbbf24", "#e0f2fe", "#7dd3fc"],
+      180,
+      0.42,
+      380
+    );
+  }
+
+  function updateTempPlatforms(dt) {
+    for (let i = tempPlatforms.length - 1; i >= 0; i--) {
+      const tp = tempPlatforms[i];
+      tp.spawnAge += dt;
+      tp.flash = Math.max(0, tp.flash - dt * 4.5);
+
+      if (tp.state === "triggered") {
+        // Disappear immediately after one use once the player steps or jumps off
+        if (!tp.playerOn && tp.wasPlayerOn) {
+          startTempPlatformVanish(tp);
+        } else {
+          tp.triggerTimer -= dt;
+          if (tp.triggerTimer <= 0) {
+            startTempPlatformVanish(tp);
+          }
+        }
+      } else if (tp.state === "vanishing") {
+        tp.vanishTimer -= dt;
+        if (tp.vanishTimer <= 0) {
+          tempPlatforms.splice(i, 1);
+          continue;
+        }
+      }
+
+      tp.wasPlayerOn = tp.playerOn;
+      tp.playerOn = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Simulation Update
   // ---------------------------------------------------------------------------
   function updateParticles(dt) {
@@ -599,6 +973,13 @@
     animTime += dt;
     if (shakeTimer > 0) {
       shakeTimer = Math.max(0, shakeTimer - dt);
+    }
+    if (platFeedbackTimer > 0) {
+      platFeedbackTimer = Math.max(0, platFeedbackTimer - dt);
+      if (platFeedbackTimer === 0 && platsPillEl && platFeedbackKind) {
+        platsPillEl.classList.remove(platFeedbackKind);
+        platFeedbackKind = "";
+      }
     }
 
     updateParticles(dt);
@@ -694,10 +1075,12 @@
       }
     }
 
-    // Move & resolve Y collisions
+    // Move & resolve Y collisions (permanent solids + swept one-way temp platforms)
     const wasGrounded = player.grounded;
+    const prevBottom = player.y + player.h;
     player.y += player.vy * dt;
     player.grounded = false;
+    player.standingOnTemp = false;
 
     for (const solid of level.solids) {
       if (rectsOverlap(player, solid)) {
@@ -724,6 +1107,55 @@
         }
       }
     }
+
+    // One-way top-surface collision for temporary platforms (prevents tunneling & head bonks)
+    if (player.vy >= 0) {
+      for (const tp of tempPlatforms) {
+        if (tp.state === "vanishing") continue;
+        const horizOverlap =
+          player.x + player.w > tp.x + 2 && player.x < tp.x + tp.w - 2;
+        const crossedTop =
+          prevBottom <= tp.y + 8 && player.y + player.h >= tp.y;
+
+        if (horizOverlap && crossedTop) {
+          player.y = tp.y - player.h;
+          if (!wasGrounded && player.vy > 200) {
+            player.squashX = 1.18;
+            player.squashY = 0.82;
+            spawnParticles(
+              player.x + player.w / 2,
+              tp.y,
+              7,
+              ["#38bdf8", "#bae6fd", "#fef08a"],
+              85,
+              0.28,
+              180
+            );
+          }
+          player.vy = 0;
+          player.grounded = true;
+          player.standingOnTemp = true;
+          tp.playerOn = true;
+
+          // Mark single-use platform as triggered on first landing
+          if (tp.state === "ready") {
+            tp.state = "triggered";
+            tp.triggerTimer = TEMP_PLAT_HOLD_TIME;
+            tp.flash = 1;
+            sfxPlatTrigger();
+          }
+          break;
+        }
+      }
+    }
+
+    // Refill temporary platform charges only when grounded on permanent terrain
+    if (player.grounded && !player.standingOnTemp && tempCharges < MAX_TEMP_CHARGES) {
+      tempCharges = MAX_TEMP_CHARGES;
+      flashPlatPill("refilled");
+    }
+
+    updateTempPlatforms(dt);
 
     // Smooth squash & stretch recovery
     player.squashX += (1 - player.squashX) * Math.min(1, dt * 14);
@@ -997,6 +1429,133 @@
       ctx.fillStyle = "#fbbf24";
       ctx.fillRect(b.x + 6, b.y + 3, b.w - 12, 4);
     }
+  }
+
+  function drawTempPlatforms() {
+    for (const tp of tempPlatforms) {
+      if (tp.x + tp.w < cameraX - 50 || tp.x > cameraX + VIEW_W + 50) continue;
+
+      // Smooth spawn pop-in and vanish shrink-out animation
+      let scaleX = 1;
+      let scaleY = 1;
+      let alpha = 1;
+      let shakeX = 0;
+
+      if (tp.spawnAge < TEMP_PLAT_SPAWN_TIME) {
+        const t = tp.spawnAge / TEMP_PLAT_SPAWN_TIME;
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        scaleX = 0.25 + 0.75 * easeOut;
+        scaleY = 0.4 + 0.6 * easeOut;
+        alpha = 0.35 + 0.65 * easeOut;
+      }
+
+      if (tp.state === "triggered") {
+        const ratio = Math.max(0, tp.triggerTimer / TEMP_PLAT_HOLD_TIME);
+        shakeX = Math.sin(animTime * 68) * (1.2 + (1 - ratio) * 2.8);
+      } else if (tp.state === "vanishing") {
+        const ratio = Math.max(0, tp.vanishTimer / TEMP_PLAT_VANISH_TIME);
+        scaleX = 0.6 + 0.4 * ratio;
+        scaleY = ratio;
+        alpha = ratio;
+      }
+
+      const cx = tp.x + tp.w / 2 + shakeX;
+      const cy = tp.y + tp.h / 2;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.scale(scaleX, scaleY);
+
+      const x = -tp.w / 2;
+      const y = -tp.h / 2;
+
+      // Soft outer glow
+      ctx.shadowColor = tp.state === "triggered" ? "#f59e0b" : "#38bdf8";
+      ctx.shadowBlur = tp.state === "triggered" ? 16 : 12;
+
+      // Body gradient
+      const grad = ctx.createLinearGradient(x, y, x, y + tp.h);
+      if (tp.state === "triggered") {
+        grad.addColorStop(0, "#fef08a");
+        grad.addColorStop(0.55, "#f59e0b");
+        grad.addColorStop(1, "#b45309");
+      } else {
+        grad.addColorStop(0, "#e0f2fe");
+        grad.addColorStop(0.5, "#38bdf8");
+        grad.addColorStop(1, "#0284c7");
+      }
+
+      ctx.fillStyle = grad;
+      drawRoundedRect(x, y, tp.w, tp.h, 6);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+
+      // Top highlight bar
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      drawRoundedRect(x + 4, y + 2, tp.w - 8, 4, 2);
+      ctx.fill();
+
+      // If triggered, draw draining one-use timer bar along middle
+      if (tp.state === "triggered") {
+        const ratio = Math.max(0, tp.triggerTimer / TEMP_PLAT_HOLD_TIME);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+        ctx.fillRect(x + 8, y + tp.h - 6, tp.w - 16, 3);
+        ctx.fillStyle = "#fef9c3";
+        ctx.fillRect(x + 8, y + tp.h - 6, (tp.w - 16) * ratio, 3);
+      } else {
+        // Subtle 1-use diamond glyph
+        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.beginPath();
+        ctx.moveTo(0, -1);
+        ctx.lineTo(5, 3);
+        ctx.lineTo(0, 7);
+        ctx.lineTo(-5, 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Flash pulse on creation / landing trigger
+      if (tp.flash > 0.05) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${tp.flash * 0.6})`;
+        drawRoundedRect(x, y, tp.w, tp.h, 6);
+        ctx.fill();
+      }
+
+      // Crisp border
+      ctx.strokeStyle = tp.state === "triggered" ? "#78350f" : "#075985";
+      ctx.lineWidth = 2;
+      drawRoundedRect(x, y, tp.w, tp.h, 6);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  function drawTempPlatformPreview() {
+    const preview = getPointerPreviewPlacement();
+    if (!preview) return;
+
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.lineDashOffset = -animTime * 28;
+    ctx.lineWidth = 2;
+
+    if (preview.valid) {
+      ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.92)";
+    } else {
+      ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.78)";
+    }
+
+    drawRoundedRect(preview.x, preview.y, preview.w, preview.h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   function drawSpikesAndHazards() {
@@ -1306,6 +1865,8 @@
     drawBushes();
     drawStartSign();
     drawGroundsAndPlatforms();
+    drawTempPlatformPreview();
+    drawTempPlatforms();
     drawSpikesAndHazards();
     drawCoins();
     drawFinishFlag();

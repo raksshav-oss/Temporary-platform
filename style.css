@@ -88,6 +88,42 @@ body {
   min-width: 2.2ch;
 }
 
+.stat-pill-plats {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.stat-pill-plats.empty {
+  animation: pillShake 0.24s ease;
+  border-color: rgba(239, 68, 68, 0.7);
+}
+
+.stat-pill-plats.refilled {
+  border-color: rgba(56, 189, 248, 0.9);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.plat-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plat-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(51, 65, 85, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.plat-pip.ready {
+  background: #38bdf8;
+  border-color: #bae6fd;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+  transform: scale(1.05);
+}
+
 .hud-actions {
   display: flex;
   align-items: center;
@@ -158,6 +194,7 @@ body {
   height: 100%;
   user-select: none;
   touch-action: none;
+  cursor: crosshair;
 }
 
 .overlay {
@@ -339,8 +376,27 @@ kbd {
 }
 
 .touch-jump {
-  width: 104px;
+  width: 96px;
   font-size: 0.95rem;
+}
+
+.touch-plat {
+  width: 78px;
+  font-size: 0.9rem;
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.touch-plat:active,
+.touch-plat.active {
+  background: #38bdf8;
+  color: #0f172a;
+}
+
+@keyframes pillShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
 }
 
 @media (hover: none) and (pointer: coarse) {
