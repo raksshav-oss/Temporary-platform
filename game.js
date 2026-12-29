@@ -393,7 +393,7 @@
 
   // Phase 2: Temporary platform state
   let tempPlatforms = [];
-  const LEVEL_PLAT_LIMITS = { 1: 12, 2: 14, 3: 16 };
+  const LEVEL_PLAT_LIMITS = { 1: 12, 2: 14, 3: 16, 4: 15 };
   let levelPlatsRemaining = LEVEL_PLAT_LIMITS[1];
   let tempCharges = MAX_TEMP_CHARGES;
   let lastRenderedCharges = -1;
@@ -873,6 +873,11 @@
       o.pattern === "blink"
         ? { ...o, cycle: Math.max(2.0, o.cycle * 0.85) }
         : { ...o, freq: o.freq * 1.15 }
+    );
+    // Narrow elevated landing pads above wide chasms (reward careful temp-platform planning)
+    lvl.platforms.push(
+      { x: 1975, y: 260, w: 68, h: 20, kind: "platform" },
+      { x: 3685, y: 250, w: 68, h: 20, kind: "platform" }
     );
     // Timed speed-zone challenges
     lvl.timedZones = [
